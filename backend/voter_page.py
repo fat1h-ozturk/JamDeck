@@ -126,12 +126,39 @@ button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 .disabled-msg .ic{font-size:30px; opacity:.85}
 .disabled-msg b{font:800 16px var(--font-display); color:var(--error)}
 .disabled-msg p{font-size:12.5px; color:var(--text-muted); max-width:280px}
-.nav{display:flex; gap:8px}
-.nav-btn{
-  flex:1; min-height:42px; padding:8px 12px;
+.nav{display:flex; flex-wrap:wrap; gap:6px; align-items:center}
+.nav[hidden]{display:none !important}
+.nav-step{
+  width:42px; min-height:42px; flex:0 0 42px;
   background:color-mix(in srgb, var(--surface) 84%, transparent);
   border:1px solid var(--border); border-radius:var(--radius-sm);
-  color:var(--text-muted); font:600 13px var(--font-body); cursor:pointer;
+  color:var(--text); font:700 20px/1 var(--font-body); cursor:pointer;
+  display:grid; place-items:center;
+  transition:color .15s, border-color .15s, transform .12s, opacity .15s;
+}
+.nav-step:active:not(:disabled){transform:scale(.95)}
+.nav-step:disabled{opacity:.32; cursor:not-allowed}
+.nav-picker{position:relative; flex:1; min-width:0}
+.nav-select{
+  width:100%; min-height:42px; padding:8px 32px 8px 12px;
+  background:color-mix(in srgb, var(--surface) 88%, transparent);
+  border:1px solid color-mix(in srgb, var(--accent) 32%, var(--border));
+  border-radius:var(--radius-sm);
+  color:var(--text); font:600 13px var(--font-body); cursor:pointer;
+  -webkit-appearance:none; appearance:none;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.nav-select:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent)}
+.nav-select option{background:var(--surface); color:var(--text)}
+.nav-caret{
+  position:absolute; right:11px; top:50%; transform:translateY(-50%);
+  pointer-events:none; color:var(--accent); font-size:13px; line-height:1;
+}
+.nav-btn{
+  flex:1 0 100%; min-height:38px; padding:7px 12px;
+  background:color-mix(in srgb, var(--surface) 84%, transparent);
+  border:1px solid var(--border); border-radius:var(--radius-sm);
+  color:var(--text-muted); font:600 12.5px var(--font-body); cursor:pointer;
   transition:color .15s, border-color .15s, transform .12s;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
@@ -261,9 +288,14 @@ body[data-state="waiting"] .waiting{display:flex}
     <p id="disabledSub"></p>
   </div>
 
-  <nav class="nav" id="nav">
-    <button class="nav-btn" id="prevBtn" hidden></button>
-    <button class="nav-btn highlight" id="nextBtn" hidden></button>
+  <nav class="nav" id="nav" hidden>
+    <button class="nav-step" id="prevBtn" type="button" aria-label="Previous">‹</button>
+    <div class="nav-picker">
+      <select class="nav-select" id="gameSelect" aria-label="Select game"></select>
+      <span class="nav-caret" aria-hidden="true">▾</span>
+    </div>
+    <button class="nav-step" id="nextStepBtn" type="button" aria-label="Next">›</button>
+    <button class="nav-btn highlight" id="nextBtn" type="button" hidden></button>
   </nav>
 
   <div id="gameContainer">
@@ -409,10 +441,61 @@ function renderCats(list){
   });
   updateSubmit();
 }
+const VOTED_KEY='jamdeck_voted_'+TOKEN;
+let votedScores={};
+try{ votedScores=JSON.parse(localStorage.getItem(VOTED_KEY)||'{}')||{}; }catch(e){ votedScores={}; }
+function saveVoted(gid,scores){
+  votedScores[gid]=Object.assign({},scores);
+  try{ localStorage.setItem(VOTED_KEY,JSON.stringify(votedScores)); }catch(e){}
+}
+function applySelectionFor(g){
+  resetSelection();
+  if(!g||!votedScores[g.id]) return;
+  const saved=votedScores[g.id];
+  cats.forEach(function(c){
+    const v=saved[c.id];
+    if(v==null) return;
+    selected[c.id]=v;
+    const block=document.querySelector('.cat-block[data-cid="'+c.id+'"]');
+    if(!block) return;
+    block.querySelectorAll('.rating button').forEach(function(b){
+      const bv=parseInt(b.dataset.score);
+      b.classList.toggle('selected', bv<=v);
+      b.classList.toggle('peak', bv===v);
+    });
+    const p=block.querySelector('.picked');
+    if(p) p.textContent=v+'/'+SCALE;
+  });
+  if(allSelected()){ submitted=true; updateSubmit(); }
+}
+function selectGameIndex(newIdx,doFlash){
+  if(newIdx<0||newIdx>=games.length||newIdx===idx) return;
+  idx=newIdx;
+  applySelectionFor(displayed());
+  renderGame();
+  if(doFlash) flashCard();
+}
 function updateNav(){
-  const pv=document.getElementById('prevBtn'),nx=document.getElementById('nextBtn');
-  if(idx>0){pv.hidden=false;pv.textContent='← '+games[idx-1].name;}else{pv.hidden=true;}
-  nx.hidden=!(idx>=0&&idx<games.length-1);
+  const nav=document.getElementById('nav');
+  const pv=document.getElementById('prevBtn'),nxStep=document.getElementById('nextStepBtn');
+  const sel=document.getElementById('gameSelect'),nx=document.getElementById('nextBtn');
+  if(!nav) return;
+  nav.hidden=(games.length<=1);
+  if(pv) pv.disabled=(idx<=0);
+  if(nxStep) nxStep.disabled=(idx<0||idx>=games.length-1);
+  if(sel){
+    const total=games.length;
+    sel.innerHTML='';
+    games.forEach(function(g,i){
+      const opt=document.createElement('option');
+      opt.value=String(i);
+      const mark=(votedScores[g.id]?' ✓':'')+(g.id===currentId?' ●':'');
+      opt.textContent=(i+1)+'/'+total+' · '+g.name+mark;
+      if(i===idx) opt.selected=true;
+      sel.appendChild(opt);
+    });
+  }
+  if(nx) nx.hidden=!(idx>=0&&idx<games.length-1);
 }
 function setDisabledMsg(title,sub){
   document.getElementById('disabledTitle').textContent=title;
@@ -471,8 +554,10 @@ function reflectDelivery(){
   else { setStatus(S.vote_saved,'ok'); setTimeout(function(){ if(pendingCount()===0) setStatus('',''); },3000); }
 }
 function enqueueVote(game_id,scores){
+  saveVoted(game_id,scores);
   outbox[game_id]={scores:scores,ts:Date.now()};
   saveOutbox();
+  updateNav();
   setStatus(S.vote_sending||'gönderiliyor…','');
   flushOutbox();   // hemen dene
 }
@@ -540,8 +625,10 @@ async function fetchCurrent(){
 // DİNAMİK poll: sabit aralık yerine her seferinde sunucunun önerdiği (X-Poll-Ms) süre
 // kadar bekleyip tekrar sor. Az kişi → hızlı, çok kişi → seyrek (funnel yükü sabit kalır).
 (function loopPoll(){ fetchCurrent().finally(function(){ setTimeout(loopPoll, _pollMs); }); })();
-document.getElementById('prevBtn').addEventListener('click',function(){if(idx>0){idx--;resetSelection();renderGame();}});
-document.getElementById('nextBtn').addEventListener('click',function(){if(idx<games.length-1){idx=games.length-1;resetSelection();renderGame();flashCard();}});
+document.getElementById('prevBtn').addEventListener('click',function(){selectGameIndex(idx-1,false);});
+document.getElementById('nextStepBtn').addEventListener('click',function(){selectGameIndex(idx+1,false);});
+document.getElementById('gameSelect').addEventListener('change',function(){const n=parseInt(this.value,10);if(!isNaN(n))selectGameIndex(n,false);});
+document.getElementById('nextBtn').addEventListener('click',function(){selectGameIndex(games.length-1,true);});
 document.getElementById('submitBtn').addEventListener('click',function(){if(this.disabled)return;const g=displayed();if(!g)return;enqueueVote(g.id,Object.assign({},selected));submitted=true;updateSubmit();});
 document.getElementById('gateBtn').addEventListener('click',submitAccess);
 document.getElementById('gateInput').addEventListener('keydown',function(e){if(e.key==='Enter')submitAccess();});
