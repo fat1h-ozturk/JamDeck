@@ -45,26 +45,33 @@ tmp = os.path.join(tempfile.gettempdir(), "jamdeck_export_test.xlsx")
 if os.path.exists(tmp):
     os.remove(tmp)
 
-res = srv.export_xlsx(tmp)
+res = srv.export_xlsx(
+    tmp,
+    game_meta={"A": {"team": "Team Alpha", "url": "https://alpha.itch.io/a"}},
+    jam_meta={"name": "Test Jam 2026"},
+)
 check("export_xlsx returns ok", res.get("ok") is True, str(res))
 check("file written", os.path.exists(tmp) and os.path.getsize(tmp) > 0)
 
 wb = load_workbook(tmp)
-expected = ["Özet", "Kategori Kırılımı", "Grup Kırılımı", "Ham Oylar"]
-check("4 expected sheets", wb.sheetnames == expected, str(wb.sheetnames))
+expected = ["Özet", "Kategori Kırılımı", "Grup Kırılımı", "Ham Oylar", "Özel Ödüller", "Denetim", "Metodoloji"]
+check("7 expected sheets", wb.sheetnames == expected, str(wb.sheetnames))
 
-# --- Özet: header + ranking + per-group columns ---
+# --- Özet: header + ranking + per-group columns + stats + team/url + chart ---
 ws = wb["Özet"]
 hdr = [c.value for c in ws[1]]
 check("Özet header starts correctly", hdr[:4] == ["#", "Oyun", "Ağırlıklı Toplam (/10)", "Toplam Oy"], str(hdr))
 check("Özet has per-group avg columns", "Jüri Ort." in hdr and "Seyirci Ort." in hdr, str(hdr))
+check("Özet has stats & meta columns", "Takım / Geliştirici" in hdr and "Medyan" in hdr and "Std. Sapma (σ)" in hdr, str(hdr))
 check("Ekip (disabled) excluded from groups", "Ekip Ort." not in hdr, str(hdr))
+check("Özet includes BarChart", len(ws._charts) == 1, f"charts={len(ws._charts)}")
 r2 = [c.value for c in ws[2]]
 r3 = [c.value for c in ws[3]]
 check("rank 1 is Alpha (highest weighted)", r2[1] == "Alpha", f"{r2[1]} weighted={r2[2]}")
 check("rank 2 is Beta", r3[1] == "Beta", str(r3[1]))
 check("Alpha weighted > Beta weighted", (r2[2] or 0) > (r3[2] or 0), f"{r2[2]} vs {r3[2]}")
 check("Alpha total votes = 3", r2[3] == 3, str(r2[3]))
+check("Alpha team metadata populated", "Team Alpha" in r2, str(r2))
 
 # --- Kategori Kırılımı: only enabled categories ---
 ws = wb["Kategori Kırılımı"]
@@ -81,6 +88,24 @@ check("Grup Kırılımı has 4 rows (2 groups x 2 games)", len(body) == 4, f"row
 ws = wb["Ham Oylar"]
 raw = [[c.value for c in row] for row in ws.iter_rows(min_row=2)]
 check("Ham Oylar has 5 rows (all votes)", len(raw) == 5, f"rows={len(raw)}")
+
+# --- Özel Ödüller ---
+ws = wb["Özel Ödüller"]
+awards = [[c.value for c in row] for row in ws.iter_rows(min_row=2)]
+check("Özel Ödüller has 4 award rows (2 cats + 2 groups)", len(awards) == 4, f"rows={len(awards)}")
+check("Özel Ödüller rank 1 is Alpha", awards[0][1] == "Alpha", str(awards[0]))
+
+# --- Denetim ---
+ws = wb["Denetim"]
+audit = [[c.value for c in row] for row in ws.iter_rows(min_row=2)]
+check("Denetim lists 3 unique voters (j1, j2, a1)", len(audit) == 3, f"rows={len(audit)}")
+j2_row = next((r for r in audit if r[1] == "j2"), None)
+check("Denetim flags j2 missing Beta", j2_row is not None and j2_row[3] == 1 and "Beta" in str(j2_row[7]), str(j2_row))
+
+# --- Metodoloji ---
+ws = wb["Metodoloji"]
+meta_vals = [c.value for row in ws.iter_rows() for c in row if c.value is not None]
+check("Metodoloji includes Jam name", "Test Jam 2026" in meta_vals, str(meta_vals[:10]))
 
 # --- reset_votes wipes votes (counter/results go empty) ---
 rr = srv.reset_votes()

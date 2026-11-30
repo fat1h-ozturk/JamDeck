@@ -616,7 +616,7 @@ async function fetchCurrent(){
     }
     else if(newGameArrived){showToast(S.new_game,'warn');}
     if(idx>=games.length)idx=games.length-1;
-    if(dbg)dbg.textContent=S.status_label+': '+data.group+' · '+(displayed()?displayed().name:S.none)+' · '+games.length;
+    if(dbg)dbg.textContent=S.status_label+': '+localGrpLabel(groupId,groupLabel)+' · '+(displayed()?displayed().name:S.none)+' · '+games.length;
     renderGame();
     if(flashOnRender){flashCard();showToast(S.vote_saved_new+(displayed()?displayed().name:''));}
   }catch(e){if(dbg)dbg.textContent=S.status_label+': '+S.err_conn+' — '+e;}

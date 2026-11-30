@@ -1495,11 +1495,56 @@ class JamDeckAPI:
         picks the location for. The pretty themed visual is built/exported on the
         frontend (SVG->PNG); this is the audit/technical file only."""
         import webview
-        if self._voting is None or not self._voting.is_running:
-            return {"ok": False, "error": "not_running"}
         cfg = self._load_config()
-        jam_name = (cfg.get("jam", {}).get("name") or "JamDeck")
+        jam_cfg = cfg.get("jam", {}) or {}
+        jam_name = (jam_cfg.get("name") or "JamDeck")
         safe = re.sub(r"[^\w\-]+", "_", jam_name).strip("_") or "JamDeck"
+
+        srv = self._voting if (self._voting is not None and self._voting.is_running) else None
+        if srv is None:
+            try:
+                try:
+                    from backend.voting_server import VotingServer
+                except Exception:
+                    from voting_server import VotingServer
+                vcfg = self._voting_cfg()
+                localize_vote_defaults(vcfg, jam_cfg.get("language", "tr"))
+                srv = VotingServer()
+                srv.config = vcfg
+                srv._load_votes()
+                if not srv.votes:
+                    return {"ok": False, "error": "no_votes"}
+            except Exception as e:
+                return {"ok": False, "error": str(e)}
+
+        # Collect team / developer & itch.io URL from gamesDir metadata.json
+        game_meta = {}
+        games_dir = (cfg.get("paths") or {}).get("gamesDir", "")
+        if games_dir and os.path.isdir(games_dir):
+            for entry in os.listdir(games_dir):
+                fp = os.path.join(games_dir, entry)
+                if not os.path.isdir(fp):
+                    continue
+                team, url = "", ""
+                mp = os.path.join(fp, "metadata.json")
+                if os.path.exists(mp):
+                    try:
+                        with open(mp, "r", encoding="utf-8") as mf:
+                            md = json.load(mf)
+                        author = md.get("author")
+                        if isinstance(author, dict):
+                            team = author.get("author", "") or ""
+                        elif isinstance(author, str):
+                            team = author
+                        elif isinstance(md.get("authors"), dict):
+                            team = ", ".join(md["authors"].keys())
+                        url = md.get("url") or md.get("game_url") or ""
+                    except Exception:
+                        pass
+                if entry in self._games and not team:
+                    team = self._games[entry].get("team", "") or ""
+                game_meta[entry] = {"team": team, "url": url}
+
         try:
             result = self._window.create_file_dialog(
                 webview.SAVE_DIALOG,
@@ -1511,7 +1556,7 @@ class JamDeckAPI:
             path = result if isinstance(result, str) else result[0]
             if not path.lower().endswith(".xlsx"):
                 path += ".xlsx"
-            self._voting.export_xlsx(path)
+            srv.export_xlsx(path, game_meta=game_meta, jam_meta={"name": jam_name})
             return {"ok": True, "path": path}
         except Exception as e:
             return {"ok": False, "error": str(e)}

@@ -423,28 +423,64 @@ class VotingServer:
 
     # ------------------------------------------------------------- xlsx export
 
-    def export_xlsx(self, path):
+    def export_xlsx(self, path, game_meta=None, jam_meta=None):
         """Write the detailed, formatted technical results workbook (openpyxl).
 
-        4 sheets: Özet (ranked, with a per-group average column so the
-        jury/audience/team difference is visible), Kategori Kırılımı
-        (game x category overall), Grup Kırılımı (per group: game x category +
-        vote count), Ham Oylar (every raw vote, for audit). Sorted by weighted
-        score. Raises on failure; caller wraps."""
+        7 sheets:
+        1) Özet (ranked, per-group avgs, team & itch link, median/stdev/min/max + BarChart)
+        2) Kategori Kırılımı (game x category overall)
+        3) Grup Kırılımı (per group: game x category + vote count)
+        4) Ham Oylar (every raw vote, for audit)
+        5) Özel Ödüller (top 3 per category and per group)
+        6) Denetim (voter coverage, missing games, straight-lining/fast-vote flags)
+        7) Metodoloji (jam info, export timestamp, group/category weights, totals)
+        """
+        import statistics
         from openpyxl import Workbook
+        from openpyxl.chart import BarChart, Reference
         from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
         from openpyxl.utils import get_column_letter
+
+        game_meta = game_meta or {}
+        jam_meta = jam_meta or {}
 
         res = self.get_results()
         scale = res.get("scale", 10)
         groups_meta = res.get("groups", {})           # name -> {enabled,weight,label}
         group_names = [n for n, c in groups_meta.items() if c.get("enabled", True)]
-        cats = [c for c in res.get("categories", []) if c.get("enabled", True)]
+        all_cats = res.get("categories", [])
+        cats = [c for c in all_cats if c.get("enabled", True)]
+        cat_ids = [c["id"] for c in cats]
+        cat_weights = {c["id"]: float(c.get("weight", 0) or 0) for c in cats}
         games = res.get("games", [])                  # already sorted by weighted desc
 
+        with self._lock:
+            raw = list(self.votes)
+
+        # Compute per-vote weighted composite score (for game-level stats & voter audit)
+        def vote_composite(scores_dict):
+            num, den = 0.0, 0.0
+            for cid in cat_ids:
+                if cid in scores_dict and scores_dict[cid] is not None:
+                    w = cat_weights.get(cid, 0.0) or 1.0
+                    num += float(scores_dict[cid]) * w
+                    den += w
+            return (num / den) if den > 0 else None
+
+        game_scores_all = {}   # gid -> [composite, ...]
+        for v in raw:
+            gid = v.get("game_id", "")
+            sc = vote_composite(v.get("scores", {}) or {})
+            if sc is not None:
+                game_scores_all.setdefault(gid, []).append(sc)
+
         HEAD_FILL = PatternFill("solid", fgColor="1E293B")
+        SUB_FILL = PatternFill("solid", fgColor="334155")
         HEAD_FONT = Font(bold=True, color="FFFFFF")
-        LEAD_FILL = PatternFill("solid", fgColor="14532D")
+        LEAD_FILL = PatternFill("solid", fgColor="DCFCE7")
+        LEAD_FONT = Font(bold=True, color="14532D")
+        WARN_FILL = PatternFill("solid", fgColor="FEF3C7")
+        WARN_FONT = Font(bold=True, color="92400E")
         thin = Side(style="thin", color="D0D0D0")
         BORDER = Border(left=thin, right=thin, top=thin, bottom=thin)
         CENTER = Alignment(horizontal="center", vertical="center")
@@ -452,9 +488,9 @@ class VotingServer:
         def glabel(n):
             return groups_meta.get(n, {}).get("label", n)
 
-        def style_header(ws, row=1):
+        def style_header(ws, row=1, fill=HEAD_FILL):
             for cell in ws[row]:
-                cell.fill = HEAD_FILL
+                cell.fill = fill
                 cell.font = HEAD_FONT
                 cell.alignment = CENTER
                 cell.border = BORDER
@@ -470,19 +506,45 @@ class VotingServer:
         ws.title = "Özet"
         header = ["#", "Oyun", f"Ağırlıklı Toplam (/{scale})", "Toplam Oy"]
         header += [f"{glabel(n)} Ort." for n in group_names]
+        header += ["Takım / Geliştirici", "itch.io Linki", "Medyan", "Std. Sapma (σ)", "Min", "Max"]
         ws.append(header)
         for i, g in enumerate(games, 1):
-            row = [i, g.get("name", g.get("id")), g.get("weighted"), g.get("total_votes", 0)]
+            gid = g.get("id", "")
+            meta = game_meta.get(gid) or {}
+            vals = game_scores_all.get(gid, [])
+            med = round(statistics.median(vals), 2) if vals else None
+            std = round(statistics.stdev(vals), 2) if len(vals) >= 2 else (0.0 if len(vals) == 1 else None)
+            mn = round(min(vals), 2) if vals else None
+            mx = round(max(vals), 2) if vals else None
+            row = [i, g.get("name", gid), g.get("weighted"), g.get("total_votes", 0)]
             for n in group_names:
                 row.append((g.get("groups", {}).get(n) or {}).get("score"))
+            row += [meta.get("team", ""), meta.get("url", ""), med, std, mn, mx]
             ws.append(row)
             if i == 1:
                 for cell in ws[ws.max_row]:
                     cell.fill = LEAD_FILL
-                    cell.font = Font(bold=True)
+                    cell.font = LEAD_FONT
         style_header(ws)
         ws.freeze_panes = "A2"
-        autosize(ws, [5, 32, 18, 10] + [13] * len(group_names))
+        autosize(ws, [5, 30, 18, 10] + [13] * len(group_names) + [22, 34, 10, 14, 8, 8])
+
+        # Automatic BarChart below the summary table (when at least 1 game)
+        if games:
+            chart = BarChart()
+            chart.type = "bar"
+            chart.style = 10
+            chart.title = f"Ağırlıklı Puan Sıralaması (/{scale})"
+            chart.y_axis.title = "Oyun"
+            chart.x_axis.title = "Puan"
+            chart.legend = None
+            data_ref = Reference(ws, min_col=3, min_row=1, max_row=len(games) + 1)
+            cats_ref = Reference(ws, min_col=2, min_row=2, max_row=len(games) + 1)
+            chart.add_data(data_ref, titles_from_data=True)
+            chart.set_categories(cats_ref)
+            chart.width = 20
+            chart.height = max(8, min(22, len(games) * 0.9 + 3))
+            ws.add_chart(chart, f"B{len(games) + 4}")
 
         # ---- Sheet 2: Kategori Kırılımı (game x category overall) ---------
         ws = wb.create_sheet("Kategori Kırılımı")
@@ -513,13 +575,10 @@ class VotingServer:
 
         # ---- Sheet 4: Ham Oylar (audit) -----------------------------------
         ws = wb.create_sheet("Ham Oylar")
-        cat_ids = [c["id"] for c in cats]
         header = ["Grup", "Oyun", "Voter", "Zaman"] + [c["label"] for c in cats]
         ws.append(header)
-        with self._lock:
-            raw = list(self.votes)
-        raw.sort(key=lambda v: (v.get("group", ""), v.get("game_name", ""), v.get("ts", 0)))
-        for v in raw:
+        raw_sorted = sorted(raw, key=lambda v: (v.get("group", ""), v.get("game_name", ""), v.get("ts", 0)))
+        for v in raw_sorted:
             ts = v.get("ts")
             when = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ts)) if ts else ""
             scores = v.get("scores", {}) or {}
@@ -530,6 +589,133 @@ class VotingServer:
         style_header(ws)
         ws.freeze_panes = "A2"
         autosize(ws, [12, 32, 26, 19] + [12] * len(cats))
+
+        # ---- Sheet 5: Özel Ödüller (Top 3 per category & per group) -------
+        ws = wb.create_sheet("Özel Ödüller")
+        ws.append(["Ödül / Kategori", "1. Sıra", "Puan", "2. Sıra", "Puan", "3. Sıra", "Puan"])
+        for c in cats:
+            cid = c["id"]
+            ranked = sorted(
+                [(g.get("name", g.get("id")), (g.get("category_overall") or {}).get(cid))
+                 for g in games if (g.get("category_overall") or {}).get(cid) is not None],
+                key=lambda x: x[1], reverse=True
+            )
+            row = [f"En İyi {c['label']}"]
+            for k in range(3):
+                if k < len(ranked):
+                    row += [ranked[k][0], ranked[k][1]]
+                else:
+                    row += ["—", None]
+            ws.append(row)
+        for n in group_names:
+            ranked = sorted(
+                [(g.get("name", g.get("id")), (g.get("groups", {}).get(n) or {}).get("score"))
+                 for g in games if (g.get("groups", {}).get(n) or {}).get("score") is not None],
+                key=lambda x: x[1], reverse=True
+            )
+            row = [f"{glabel(n)} Özel Ödülü"]
+            for k in range(3):
+                if k < len(ranked):
+                    row += [ranked[k][0], ranked[k][1]]
+                else:
+                    row += ["—", None]
+            ws.append(row)
+        style_header(ws)
+        ws.freeze_panes = "A2"
+        autosize(ws, [26, 26, 9, 26, 9, 26, 9])
+
+        # ---- Sheet 6: Denetim (Voter coverage, missing games, anomalies) --
+        ws = wb.create_sheet("Denetim")
+        ws.append(["Grup", "Seçmen (Voter)", "Oy Verilen", "Eksik Oyun", "Ort. Puan", "Std. Sapma", "Uyarı / Durum", "Eksik Oyunlar"])
+        all_game_ids = [g.get("id") for g in games]
+        game_name_map = {g.get("id"): g.get("name", g.get("id")) for g in games}
+        by_voter = {}
+        for v in raw:
+            key = (v.get("group", ""), v.get("voter", ""))
+            by_voter.setdefault(key, []).append(v)
+
+        for (grp, voter), vlist in sorted(by_voter.items()):
+            voted_gids = {v.get("game_id") for v in vlist}
+            missing = [game_name_map[gid] for gid in all_game_ids if gid not in voted_gids]
+            all_vals = []
+            comp_vals = []
+            ts_list = []
+            for v in vlist:
+                sc = v.get("scores", {}) or {}
+                for cid in cat_ids:
+                    if cid in sc and sc[cid] is not None:
+                        all_vals.append(float(sc[cid]))
+                cval = vote_composite(sc)
+                if cval is not None:
+                    comp_vals.append(cval)
+                if v.get("ts"):
+                    ts_list.append(float(v["ts"]))
+            avg_v = round(sum(comp_vals) / len(comp_vals), 2) if comp_vals else None
+            std_v = round(statistics.stdev(all_vals), 2) if len(all_vals) >= 2 else (0.0 if len(all_vals) == 1 else None)
+            flags = []
+            if missing and len(all_game_ids) > 0:
+                flags.append(f"Eksik oy ({len(voted_gids)}/{len(all_game_ids)})")
+            if len(vlist) >= 2 and all_vals and (all(x == 1 for x in all_vals) or all(x == scale for x in all_vals)):
+                flags.append("Tekdüze uç puan")
+            if len(ts_list) >= 3:
+                ts_sorted = sorted(ts_list)
+                avg_gap = (ts_sorted[-1] - ts_sorted[0]) / (len(ts_sorted) - 1)
+                if avg_gap < 3.0:
+                    flags.append(f"Çok hızlı oy ({avg_gap:.1f}sn)")
+            status_txt = ", ".join(flags) if flags else "Normal"
+            ws.append([
+                glabel(grp), voter, len(voted_gids), len(missing),
+                avg_v, std_v, status_txt, ", ".join(missing) if missing else "—"
+            ])
+            if flags:
+                cell = ws.cell(row=ws.max_row, column=7)
+                cell.fill = WARN_FILL
+                cell.font = WARN_FONT
+        style_header(ws)
+        ws.freeze_panes = "A2"
+        autosize(ws, [14, 24, 12, 12, 11, 12, 30, 42])
+
+        # ---- Sheet 7: Metodoloji (Meta info & scoring weights) ------------
+        ws = wb.create_sheet("Metodoloji")
+        ws.append(["Alan", "Değer"])
+        style_header(ws, row=1)
+        unique_voters = len({(v.get("group", ""), v.get("voter", "")) for v in raw})
+        meta_rows = [
+            ("Jam Adı", jam_meta.get("name") or self.brand.get("jamName") or "JamDeck"),
+            ("Dışa Aktarma Zamanı", time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())),
+            ("Puan Skalası", f"1 – {scale}"),
+            ("Oylanan Oyun Sayısı", len(games)),
+            ("Toplam Oy Kaydı", len(raw)),
+            ("Tekil Seçmen Sayısı", unique_voters),
+            ("Hesaplama Yöntemi", "Grup ağırlıklı ortalama (her grupta kategori ağırlıklı ortalama)"),
+        ]
+        for k, val in meta_rows:
+            ws.append([k, val])
+
+        ws.append([])
+        ws.append(["Grup", "Durum", "Ağırlık (%)", "Tekil Seçmen", "Toplam Oy"])
+        style_header(ws, row=ws.max_row, fill=SUB_FILL)
+        for n, gcfg in groups_meta.items():
+            gv = [v for v in raw if v.get("group") == n]
+            uv = len({v.get("voter") for v in gv})
+            ws.append([
+                gcfg.get("label", n),
+                "Aktif" if gcfg.get("enabled", True) else "Kapalı",
+                gcfg.get("weight", 0),
+                uv,
+                len(gv),
+            ])
+
+        ws.append([])
+        ws.append(["Kategori", "Durum", "Ağırlık (%)"])
+        style_header(ws, row=ws.max_row, fill=SUB_FILL)
+        for c in all_cats:
+            ws.append([
+                c.get("label", c.get("id")),
+                "Aktif" if c.get("enabled", True) else "Kapalı",
+                c.get("weight", 0),
+            ])
+        autosize(ws, [26, 48, 14, 15, 12])
 
         wb.save(path)
         return {"ok": True, "path": path, "games": len(games), "votes": len(raw)}
