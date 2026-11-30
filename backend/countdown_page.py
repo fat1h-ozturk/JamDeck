@@ -35,7 +35,12 @@ html,body{height:100%}
 body{background:var(--bg); color:var(--text); overflow:hidden;
   font-family:"Segoe UI",system-ui,sans-serif}
 body.transparent{background:transparent}
-/* launcher'daki gibi arka plan efekti canvas'ı (en altta) */
+/* özel arka plan fotoğrafı (varsa en altta; OBS şeffaf modda gizlenir) */
+.cd-stage-bg{position:fixed; inset:0; z-index:0; background-size:cover; background-position:center;
+  background-repeat:no-repeat; pointer-events:none; display:none}
+.cd-stage-bg::after{content:""; position:absolute; inset:0; background:rgba(0,0,0,.22)}
+body.transparent .cd-stage-bg{display:none !important}
+/* launcher'daki gibi arka plan efekti canvas'ı */
 #fx{position:fixed; inset:0; width:100%; height:100%; z-index:0; pointer-events:none}
 .cd-stage{position:relative; z-index:1; height:100vh; display:flex; flex-direction:column;
   align-items:center; justify-content:space-between; padding:4vh 4vw; overflow:hidden}
@@ -116,6 +121,7 @@ body.transparent .cd-style-pixel.cd-stage::before{display:none}
 </style>
 </head>
 <body>
+<div class="cd-stage-bg" id="cdBg"></div>
 <canvas id="fx"></canvas>
 <div class="cd-stage" id="stage">
   <div class="cd-logos" id="logos"></div>
@@ -280,14 +286,19 @@ function lang(){ return (CFG&&CFG.jam&&CFG.jam.language)==="en"?"en":"tr"; }
 function apply(){
   if(!CFG) return;
   const sig=JSON.stringify([CFG.theme&&CFG.theme.colors, CFG.countdown&&[CFG.countdown.style,
-    CFG.countdown.logoLeft,CFG.countdown.logoCenter,CFG.countdown.logoRight], CFG.jam&&CFG.jam.logo,
-    CFG.effect&&[CFG.effect.name,CFG.effect.intensity,CFG.effect.enabled]]);
+    CFG.countdown.logoLeft,CFG.countdown.logoCenter,CFG.countdown.logoRight,CFG.countdown.background],
+    CFG.jam&&CFG.jam.logo, CFG.effect&&[CFG.effect.name,CFG.effect.intensity,CFG.effect.enabled]]);
   if(sig===lastApplied) return;
   lastApplied=sig;
   const colors=(CFG.theme&&CFG.theme.colors)||{};
   for(const k in VAR_MAP) if(colors[k]) document.documentElement.style.setProperty(VAR_MAP[k],colors[k]);
   applyEffect();   // launcher'daki arka plan efekti (renkler set edildikten SONRA)
   const cd=CFG.countdown||{};
+  const bgEl=document.getElementById("cdBg");
+  if(bgEl){
+    if(cd.background){ bgEl.style.backgroundImage=`url("${cd.background}")`; bgEl.style.display="block"; }
+    else { bgEl.style.backgroundImage=""; bgEl.style.display="none"; }
+  }
   const stage=document.getElementById("stage");
   stage.className="cd-stage cd-style-"+(STYLES.includes(cd.style)?cd.style:"neon");
   document.getElementById("digits").dataset.v="";   // stil değişiminde rakamlar yeni stille yeniden çizilsin

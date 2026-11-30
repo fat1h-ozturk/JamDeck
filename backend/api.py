@@ -190,6 +190,7 @@ DEFAULT_CONFIG = {
         "logoLeft": None,       # dataUrl; None = boş
         "logoCenter": None,     # None -> jam.logo kullanılır
         "logoRight": None,
+        "background": None,     # dataUrl; None = tema arka planı
     },
     # Güncelleme: GitHub Releases'tan denetle/indir/kur (repo version.py'de gömülü)
     "update": {"auto": True},
