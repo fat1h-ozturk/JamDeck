@@ -594,6 +594,16 @@ class JamDeckAPI:
     def saveConfig(self, config):
         with open(CONFIG_FILE, "w", encoding="utf-8") as f:
             json.dump(config, f, indent=2, ensure_ascii=False)
+        if getattr(self, "_voting", None) is not None and self._voting.is_running:
+            theme = (config.get("theme") or {})
+            jam = (config.get("jam") or {})
+            self._voting.brand = {
+                "jamName": jam.get("name", ""),
+                "colors": theme.get("colors") or {},
+                "radius": theme.get("radius"),
+                "glow": theme.get("glow"),
+                "language": jam.get("language", "tr"),
+            }
         return {"ok": True}
 
     def resetConfig(self):
