@@ -62,7 +62,7 @@ ws = wb["Özet"]
 hdr = [c.value for c in ws[1]]
 check("Özet header starts correctly", hdr[:4] == ["#", "Oyun", "Ağırlıklı Toplam (/10)", "Toplam Oy"], str(hdr))
 check("Özet has per-group avg columns", "Jüri Ort." in hdr and "Seyirci Ort." in hdr, str(hdr))
-check("Özet has stats & meta columns", "Takım / Geliştirici" in hdr and "Medyan" in hdr and "Std. Sapma (σ)" in hdr, str(hdr))
+check("Özet has team & itch columns", "Takım / Geliştirici" in hdr and "itch.io Linki" in hdr and "Medyan" not in hdr, str(hdr))
 check("Ekip (disabled) excluded from groups", "Ekip Ort." not in hdr, str(hdr))
 check("Özet includes BarChart", len(ws._charts) == 1, f"charts={len(ws._charts)}")
 r2 = [c.value for c in ws[2]]
@@ -100,7 +100,7 @@ ws = wb["Denetim"]
 audit = [[c.value for c in row] for row in ws.iter_rows(min_row=2)]
 check("Denetim lists 3 unique voters (j1, j2, a1)", len(audit) == 3, f"rows={len(audit)}")
 j2_row = next((r for r in audit if r[1] == "j2"), None)
-check("Denetim flags j2 missing Beta", j2_row is not None and j2_row[3] == 1 and "Beta" in str(j2_row[7]), str(j2_row))
+check("Denetim flags j2 missing Beta", j2_row is not None and j2_row[3] == 1 and "Beta" in str(j2_row[6]), str(j2_row))
 
 # --- Metodoloji ---
 ws = wb["Metodoloji"]

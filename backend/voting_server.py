@@ -506,20 +506,15 @@ class VotingServer:
         ws.title = "Özet"
         header = ["#", "Oyun", f"Ağırlıklı Toplam (/{scale})", "Toplam Oy"]
         header += [f"{glabel(n)} Ort." for n in group_names]
-        header += ["Takım / Geliştirici", "itch.io Linki", "Medyan", "Std. Sapma (σ)", "Min", "Max"]
+        header += ["Takım / Geliştirici", "itch.io Linki"]
         ws.append(header)
         for i, g in enumerate(games, 1):
             gid = g.get("id", "")
             meta = game_meta.get(gid) or {}
-            vals = game_scores_all.get(gid, [])
-            med = round(statistics.median(vals), 2) if vals else None
-            std = round(statistics.stdev(vals), 2) if len(vals) >= 2 else (0.0 if len(vals) == 1 else None)
-            mn = round(min(vals), 2) if vals else None
-            mx = round(max(vals), 2) if vals else None
             row = [i, g.get("name", gid), g.get("weighted"), g.get("total_votes", 0)]
             for n in group_names:
                 row.append((g.get("groups", {}).get(n) or {}).get("score"))
-            row += [meta.get("team", ""), meta.get("url", ""), med, std, mn, mx]
+            row += [meta.get("team", ""), meta.get("url", "")]
             ws.append(row)
             if i == 1:
                 for cell in ws[ws.max_row]:
@@ -527,7 +522,7 @@ class VotingServer:
                     cell.font = LEAD_FONT
         style_header(ws)
         ws.freeze_panes = "A2"
-        autosize(ws, [5, 30, 18, 10] + [13] * len(group_names) + [22, 34, 10, 14, 8, 8])
+        autosize(ws, [5, 30, 18, 10] + [13] * len(group_names) + [22, 34])
 
         # Automatic BarChart below the summary table (when at least 1 game)
         if games:
@@ -626,7 +621,7 @@ class VotingServer:
 
         # ---- Sheet 6: Denetim (Voter coverage, missing games, anomalies) --
         ws = wb.create_sheet("Denetim")
-        ws.append(["Grup", "Seçmen (Voter)", "Oy Verilen", "Eksik Oyun", "Ort. Puan", "Std. Sapma", "Uyarı / Durum", "Eksik Oyunlar"])
+        ws.append(["Grup", "Seçmen (Voter)", "Oy Verilen", "Eksik Oyun", "Ort. Puan", "Uyarı / Durum", "Eksik Oyunlar"])
         all_game_ids = [g.get("id") for g in games]
         game_name_map = {g.get("id"): g.get("name", g.get("id")) for g in games}
         by_voter = {}
@@ -651,7 +646,6 @@ class VotingServer:
                 if v.get("ts"):
                     ts_list.append(float(v["ts"]))
             avg_v = round(sum(comp_vals) / len(comp_vals), 2) if comp_vals else None
-            std_v = round(statistics.stdev(all_vals), 2) if len(all_vals) >= 2 else (0.0 if len(all_vals) == 1 else None)
             flags = []
             if missing and len(all_game_ids) > 0:
                 flags.append(f"Eksik oy ({len(voted_gids)}/{len(all_game_ids)})")
@@ -665,15 +659,15 @@ class VotingServer:
             status_txt = ", ".join(flags) if flags else "Normal"
             ws.append([
                 glabel(grp), voter, len(voted_gids), len(missing),
-                avg_v, std_v, status_txt, ", ".join(missing) if missing else "—"
+                avg_v, status_txt, ", ".join(missing) if missing else "—"
             ])
             if flags:
-                cell = ws.cell(row=ws.max_row, column=7)
+                cell = ws.cell(row=ws.max_row, column=6)
                 cell.fill = WARN_FILL
                 cell.font = WARN_FONT
         style_header(ws)
         ws.freeze_panes = "A2"
-        autosize(ws, [14, 24, 12, 12, 11, 12, 30, 42])
+        autosize(ws, [14, 24, 12, 12, 11, 30, 42])
 
         # ---- Sheet 7: Metodoloji (Meta info & scoring weights) ------------
         ws = wb.create_sheet("Metodoloji")
