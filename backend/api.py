@@ -703,11 +703,12 @@ class JamDeckAPI:
             os.makedirs(games_dir, exist_ok=True)
 
             # itch-dl GÖMÜLÜ: frozen exe'de kendimizi "__itch-dl__" ile yeniden çağırırız
-            # (bundled itch_dl.cli.run); dev'de "python -m itch_dl". Harici CLI / pip yok.
+            # (bundled itch_dl + infobox yaması); dev'de de main.py "__itch-dl__" kullanırız.
             if getattr(sys, "frozen", False):
                 cmd = [sys.executable, "__itch-dl__", url, "--api-key", apiKey]
             else:
-                cmd = [sys.executable, "-m", "itch_dl", url, "--api-key", apiKey]
+                main_py = str(Path(__file__).resolve().parent.parent / "main.py")
+                cmd = [sys.executable, main_py, "__itch-dl__", url, "--api-key", apiKey]
 
             self._emit("log", {"channel": "download", "level": "info", "line": f"Connecting to {url}…"})
 

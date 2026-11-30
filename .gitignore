@@ -4,6 +4,7 @@ build/
 release/
 
 # bağımlılıklar / önbellek
+.venv/
 node_modules/
 __pycache__/
 *.pyc
