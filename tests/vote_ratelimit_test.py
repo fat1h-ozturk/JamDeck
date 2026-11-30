@@ -4,6 +4,10 @@ birbirini BOĞMAZ; tek voterId hızlı atınca yine sınırlanır.
 Çalıştır: python tests/vote_ratelimit_test.py  (repo kökünden)"""
 import sys, os, json, tempfile, urllib.request, urllib.error
 
+# Gerçek kullanıcı verisine (%LOCALAPPDATA%\JamDeck) ASLA dokunma:
+# backend import edilmeden önce veri klasörünü geçici dizine yönlendir.
+os.environ["LOCALAPPDATA"] = tempfile.mkdtemp(prefix="jamdeck_test_")
+
 sys.path.insert(0, "backend")
 import voting_server
 voting_server.ACCESS_FILE = os.path.join(tempfile.gettempdir(), "_rl_test_access.json")

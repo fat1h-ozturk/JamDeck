@@ -134,7 +134,7 @@ step("backup preserves relative paths",
 # ---------- bat üretimi ----------
 bat = updater.write_apply_bat(1234, tmp / "src", install, install / "JamDeck.exe",
                               backup_dir=bak, zip_path=tmp / "u.zip", bat_path=tmp / "apply.bat")
-content = bat.read_text(encoding="cp1254")
+content = bat.read_text(encoding="utf-8")
 step("bat: pid + quoted paths + robocopy + restore order",
      'set "PID=1234"' in content and 'robocopy "%SRC%" "%DST%"' in content
      and content.index('robocopy "%SRC%"') < content.index('robocopy "%BAK%"')
@@ -144,6 +144,25 @@ step("bat: pid + quoted paths + robocopy + restore order",
 step("bat: no pipe in wait loop", "| find" not in content and "findstr /c:" in content)
 step("bat: ping-based sleep (no timeout cmd)", "timeout /t" not in content and "ping -n" in content)
 step("bat: force-kill failsafe present", "taskkill /PID %PID% /F" in content)
+
+# Türkçe harfli yolda bat GERÇEKTEN çalışmalı (kullanıcı adı "Öğrenci" gibi)
+if os.name == "nt":
+    import subprocess as _sp
+    trd = tmp / "Öğrenci Şıİçü"
+    (trd / "src").mkdir(parents=True)
+    (trd / "inst").mkdir()
+    (trd / "src" / "yeni.txt").write_text("yeni", encoding="utf-8")
+    trbat = updater.write_apply_bat(999999, trd / "src", trd / "inst",
+                                    r"C:\Windows\System32\whoami.exe",
+                                    backup_dir=trd / "bak", zip_path=trd / "u.zip",
+                                    bat_path=trd / "apply.bat")
+    try:
+        _sp.run(["cmd", "/c", str(trbat)], env=dict(os.environ, TEMP=str(trd), TMP=str(trd)),
+                cwd=str(tmp), timeout=25, creationflags=_sp.CREATE_NO_WINDOW,
+                stdin=_sp.DEVNULL, stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
+    except _sp.TimeoutExpired:
+        pass
+    step("bat: Türkçe harfli yolda kopyalıyor", (trd / "inst" / "yeni.txt").exists())
 
 shutil.rmtree(tmp, ignore_errors=True)
 fails = [r for r in results if not r[1]]

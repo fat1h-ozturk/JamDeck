@@ -3,6 +3,10 @@ Gerçek VotingServer'ı HTTP üzerinden sürer; iki voter ile limit=1 senaryosu.
 Çalıştır: python tests/vote_capacity_test.py  (repo kökünden)"""
 import sys, os, json, tempfile, urllib.request, urllib.error
 
+# Gerçek kullanıcı verisine (%LOCALAPPDATA%\JamDeck) ASLA dokunma:
+# backend import edilmeden önce veri klasörünü geçici dizine yönlendir.
+os.environ["LOCALAPPDATA"] = tempfile.mkdtemp(prefix="jamdeck_test_")
+
 sys.path.insert(0, "backend")
 import voting_server
 voting_server.ACCESS_FILE = os.path.join(tempfile.gettempdir(), "_cap_test_access.json")
