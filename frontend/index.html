@@ -958,6 +958,7 @@ textarea.gedit{resize:vertical; min-height:38px; font:inherit; line-height:1.5}
 .cd-slots{display:grid; grid-template-columns:1fr 1.2fr 1fr; gap:14px}
 .cd-bg-slot .dz-prev{height:124px; padding:0}
 .cd-bg-slot .dz-prev img{width:100%; height:100%; max-height:none; object-fit:cover}
+input[type="datetime-local"]{color-scheme:dark}
 .cd-style-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px}
 .cd-style-card{display:flex; flex-direction:column; gap:8px; align-items:center; padding:14px 10px;
   background:var(--surface); border:1.5px solid var(--border); border-radius:var(--radius-sm);
@@ -2699,11 +2700,17 @@ function renderCountdownSetup(){
             <input type="number" class="input" id="cdDur" min="1" max="168" step="1" value="${escAttr(cd.durationHours||48)}">
           </div>
         </div>
+        <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
+          <button type="button" class="btn btn-ghost btn-sm" data-cdpreset="0">${LANG==="tr"?"Şimdi":"Now"}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-cdpreset="10">+10 dk</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-cdpreset="30">+30 dk</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-cdpreset="60">+1 sa</button>
+        </div>
         <div class="cd-status" style="margin-top:14px">
           <input type="checkbox" class="sw" id="cdArm" ${cd.armed?"checked":""}>
           <b data-t="cd_arm" style="font-size:13px">${t("cd_arm")}</b>
           <span class="chip" id="cdStatusLine">${cdStatusText(st)}</span>
-          ${pastWarn?`<span class="chip" style="color:var(--warning);border-color:var(--warning)" data-t="cd_past_warn">${t("cd_past_warn")}</span>`:""}
+          <span class="chip" id="cdPastWarn" style="color:var(--warning);border-color:var(--warning);${pastWarn?"":"display:none"}" data-t="cd_past_warn">${t("cd_past_warn")}</span>
         </div>
         <p class="muted" style="font-size:11.5px;margin:8px 0 14px" data-t="cd_armed_hint">${t("cd_armed_hint")}</p>
         <button class="btn btn-primary" id="cdOpenStage" style="width:100%">${icon("expand")}<span data-t="cd_open_stage">${t("cd_open_stage")}</span></button>
@@ -2755,10 +2762,46 @@ function renderCountdownSetup(){
   </div>`;
   // --- bağlama ---
   const save=()=>Bridge.saveConfig(CONFIG);
-  $("#cdStart").onchange=e=>{ CONFIG.countdown.startAt=e.target.value; cdAutoFired=false; save(); renderCountdownSetup(); };
-  $("#cdDur").onchange=e=>{ CONFIG.countdown.durationHours=Math.min(168,Math.max(1,parseFloat(e.target.value)||48)); save(); renderCountdownSetup(); };
+  const cdLocalIso=(offsetMin=0)=>{
+    const d=new Date(Date.now()+offsetMin*60000);
+    const p=n=>String(n).padStart(2,"0");
+    return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  };
+  const refreshTimeStatus=()=>{
+    const s=cdComputeState();
+    const sl=$("#cdStatusLine"); if(sl) sl.textContent=cdStatusText(s);
+    const pw=$("#cdPastWarn"); if(pw) pw.style.display=(CONFIG.countdown.startAt&&s.phase!=="pre"&&s.phase!=="idle")?"":"none";
+  };
+  const onStartChange=e=>{
+    if(e.type==="input"&&!e.target.value) return;
+    CONFIG.countdown.startAt=e.target.value; cdAutoFired=false; save(); refreshTimeStatus();
+  };
+  const onDurChange=e=>{
+    const v=parseFloat(e.target.value);
+    if(!isNaN(v)&&v>0){ CONFIG.countdown.durationHours=Math.min(168,Math.max(1,v)); save(); refreshTimeStatus(); }
+  };
+  $("#cdStart").oninput=onStartChange;
+  $("#cdStart").onchange=onStartChange;
+  $("#cdDur").oninput=onDurChange;
+  $("#cdDur").onchange=onDurChange;
+  $$("#cdSetupHost [data-cdpreset]").forEach(b=>b.onclick=()=>{
+    const iso=cdLocalIso(parseInt(b.dataset.cdpreset,10)||0);
+    const inp=$("#cdStart"); if(inp) inp.value=iso;
+    CONFIG.countdown.startAt=iso; cdAutoFired=false; save(); refreshTimeStatus();
+  });
   $("#cdArm").onchange=e=>{ CONFIG.countdown.armed=e.target.checked; if(e.target.checked) cdAutoFired=false; save(); };
-  $("#cdOpenStage").onclick=()=>navigate("countdownstage");
+  $("#cdOpenStage").onclick=()=>{
+    const inp=$("#cdStart"), dur=$("#cdDur");
+    if(inp&&inp.value) CONFIG.countdown.startAt=inp.value;
+    if(dur&&parseFloat(dur.value)>0) CONFIG.countdown.durationHours=Math.min(168,Math.max(1,parseFloat(dur.value)));
+    if(!CONFIG.countdown.startAt){
+      const iso=cdLocalIso(0);
+      CONFIG.countdown.startAt=iso;
+      if(inp) inp.value=iso;
+    }
+    save();
+    navigate("countdownstage");
+  };
   $$("#cdSetupHost [data-cdstyle]").forEach(b=>b.onclick=()=>{ CONFIG.countdown.style=b.dataset.cdstyle; save(); renderCountdownSetup(); });
   $$("#cdSetupHost [data-cdpick]").forEach(b=>b.onclick=async()=>{
     const r=await Bridge.pickImage("cd_"+b.dataset.cdpick);
