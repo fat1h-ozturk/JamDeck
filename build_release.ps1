@@ -35,7 +35,14 @@ VSVersionInfo(
 )
 "@ | Out-File -Encoding utf8 "version_info.txt"
 
-# 3) temiz build
+# 3) temiz build (Python 3.13+ venv'lerde Tcl/Tk yollarini otomatik ayarla)
+if (-not $env:TCL_LIBRARY -or -not $env:TK_LIBRARY) {
+    $pyBase = & python -c "import sys; print(sys.base_prefix)" 2>$null
+    if ($pyBase) {
+        if (-not $env:TCL_LIBRARY -and (Test-Path "$pyBase\tcl\tcl8.6")) { $env:TCL_LIBRARY = "$pyBase\tcl\tcl8.6" }
+        if (-not $env:TK_LIBRARY  -and (Test-Path "$pyBase\tcl\tk8.6"))  { $env:TK_LIBRARY  = "$pyBase\tcl\tk8.6" }
+    }
+}
 if (Test-Path "dist")  { Remove-Item -Recurse -Force "dist" }
 if (Test-Path "build") { Remove-Item -Recurse -Force "build" }
 pyinstaller "JamDeck.spec" --noconfirm
