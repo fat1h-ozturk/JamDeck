@@ -1158,7 +1158,7 @@ class JamDeckAPI:
                     args = [sys.executable]
                     if sys.executable.lower().endswith("python.exe") or sys.executable.lower().endswith("pythonw.exe"):
                         args.append(sys.argv[0])
-                    args.extend(["--overlay", str(minutes), accent])
+                    args.extend(["--overlay", str(minutes), accent, str(os.getpid())])
                     self._active_overlay = subprocess.Popen(args, creationflags=flags)
                 except Exception as e:
                     pass

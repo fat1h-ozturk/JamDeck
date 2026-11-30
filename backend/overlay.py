@@ -1,7 +1,39 @@
-import tkinter as tk
+import os
+import sys
 import time
+import tkinter as tk
 
-def run_overlay(minutes_str, accent_color="#00f2ff"):
+# "SÜRE BİTTİ!" penceresi kimse kapatmazsa bu kadar saniye sonra kendi kapanır.
+TIMEUP_AUTOCLOSE_SEC = 8
+
+
+def _parent_watcher(parent_pid):
+    """Ana JamDeck süreci yaşıyor mu? sorusuna cevap veren fonksiyon döndürür."""
+    try:
+        pid = int(parent_pid)
+    except (TypeError, ValueError):
+        return lambda: True     # pid verilmemiş (elle çalıştırma): takip yok
+    if sys.platform != "win32":
+        return lambda: os.getppid() == pid
+
+    import ctypes
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    k32.OpenProcess.restype = wintypes.HANDLE
+    k32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    k32.WaitForSingleObject.restype = wintypes.DWORD
+    # Handle açık tutulur: pid yeniden kullanılsa bile doğru süreci izleriz.
+    handle = k32.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+    if not handle:
+        # 87 = böyle bir süreç yok; başka hatada (ör. yetki) sayacı kapatma
+        gone = ctypes.get_last_error() == 87
+        return lambda: not gone
+    return lambda: k32.WaitForSingleObject(handle, 0) != 0  # 0 = süreç bitti
+
+
+def run_overlay(minutes_str, accent_color="#00f2ff", parent_pid=None):
+    parent_alive = _parent_watcher(parent_pid)
     try:
         minutes = float(minutes_str)
     except Exception:
@@ -52,6 +84,22 @@ def run_overlay(minutes_str, accent_color="#00f2ff"):
     label.bind("<Enter>", on_enter)
     label.bind("<Leave>", on_leave)
 
+    # Süre bitince tıklama / Esc ile kapat (sayarken yanlışlıkla kapanmasın)
+    def dismiss(_e=None):
+        if is_time_up:
+            root.destroy()
+
+    root.bind("<Button-1>", dismiss)
+    root.bind("<Escape>", dismiss)
+
+    def watch_parent():
+        if not parent_alive():
+            root.destroy()
+            return
+        root.after(500, watch_parent)
+
+    root.after(0, watch_parent)
+
     end_time = time.time() + (minutes * 60)
 
     def update():
@@ -82,7 +130,9 @@ def run_overlay(minutes_str, accent_color="#00f2ff"):
                 root.after(150, flash_neon)
             flash_neon()
             
-            # Do not destroy, api.py will kill this process when it kills the game
+            # Esc çalışsın diye odak al; api.py kapatamazsa kendiliğinden kapan
+            root.focus_force()
+            root.after(int(TIMEUP_AUTOCLOSE_SEC * 1000), root.destroy)
             return
             
         m = rem // 60
