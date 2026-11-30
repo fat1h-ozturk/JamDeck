@@ -127,7 +127,7 @@ DEFAULT_CONFIG = {
         "tagline": "Game Jam",
         "logo": None,
         "background": None,
-        "language": "en",
+        "language": "tr",
         "nameFont": "",
         "taglineFont": "",
     },

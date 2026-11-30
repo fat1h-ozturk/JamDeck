@@ -1228,17 +1228,12 @@ let STRINGS = (function(){ const d=(window.JAMDECK_I18N)||{}, o={}; for(const l 
 
 const LANGS = [
   {code:"tr", name:"Türkçe"},
-  {code:"en", name:"English"},
-  {code:"fr", name:"Français"},
-  {code:"de", name:"Deutsch"},
-  {code:"es", name:"Español"},
-  {code:"pt", name:"Português"},
-  {code:"ja", name:"日本語"}
+  {code:"en", name:"English"}
 ];
 let LANG = "tr";
-function t(key){ return (STRINGS[LANG] && STRINGS[LANG][key]) || (STRINGS.en[key]) || key; }
+function t(key){ return (STRINGS[LANG] && STRINGS[LANG][key]) || (STRINGS.tr[key]) || (STRINGS.en[key]) || key; }
 function setLanguage(lang){
-  LANG = STRINGS[lang] ? lang : "tr";
+  LANG = (lang==="en" && STRINGS.en) ? "en" : "tr";
   document.documentElement.setAttribute("lang", LANG);
   if(window.__rerenderText) window.__rerenderText();
 }

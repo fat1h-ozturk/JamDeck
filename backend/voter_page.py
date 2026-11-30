@@ -55,10 +55,10 @@ button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 }
 .top{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:2px 4px}
 .top .group-name{
-  font:800 13px var(--font-display); letter-spacing:.04em; text-transform:uppercase;
-  color:var(--accent); display:flex; align-items:center; gap:7px;
+  font:800 13px var(--font-display); letter-spacing:.06em; text-transform:uppercase;
+  color:var(--accent); display:flex; align-items:center; gap:6px;
+  border-left:3px solid var(--accent); padding-left:9px; line-height:1.1;
 }
-.top .group-name .gdot{width:7px; height:7px; border-radius:50%; background:var(--accent); box-shadow:var(--glow)}
 .top .top-right{display:flex; align-items:center; gap:9px}
 .top .jam-id{font:600 10.5px var(--font-mono); color:var(--text-muted); letter-spacing:.06em; white-space:nowrap}
 .mode-btn{
@@ -175,15 +175,13 @@ button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 .game-card .g-name{font:800 21px/1.15 var(--font-display); letter-spacing:-.015em}
 .live-badge{
   position:absolute; top:11px; right:13px;
-  display:inline-flex; align-items:center; gap:6px;
-  font:700 10px var(--font-body); letter-spacing:.05em; text-transform:uppercase;
-  color:var(--error);
-  background:color-mix(in srgb, var(--error) 12%, transparent);
-  border:1px solid color-mix(in srgb, var(--error) 38%, transparent);
-  border-radius:999px; padding:3px 9px;
+  display:inline-flex; align-items:center;
+  font:700 10px var(--font-mono); letter-spacing:.08em; text-transform:uppercase;
+  color:var(--accent);
+  background:color-mix(in srgb, var(--accent) 12%, transparent);
+  border:1px solid color-mix(in srgb, var(--accent) 36%, transparent);
+  border-radius:6px; padding:3px 8px;
 }
-.live-badge .ldot{width:6px; height:6px; border-radius:50%; background:var(--error); animation:livePulse 1.1s ease infinite}
-@keyframes livePulse{50%{opacity:.3}}
 .game-card.flash{animation:cardFlash .7s ease}
 @keyframes cardFlash{
   0%{box-shadow:0 0 0 1px var(--accent), 0 0 26px color-mix(in srgb, var(--accent) 55%, transparent)}
@@ -265,7 +263,7 @@ body[data-state="waiting"] .waiting{display:flex}
 
 <div class="wrap">
   <header class="top">
-    <span class="group-name" id="grpName"><span class="gdot"></span><span id="grpLabel">__LABEL__</span> <span id="vWord"></span></span>
+    <span class="group-name" id="grpName"><span id="grpLabel">__LABEL__</span> <span id="vWord"></span></span>
     <span class="top-right">
       <span class="jam-id">__JAM__</span>
       <select class="lang-sel" id="voterLang" aria-label="language"></select>
@@ -489,7 +487,8 @@ function updateNav(){
     games.forEach(function(g,i){
       const opt=document.createElement('option');
       opt.value=String(i);
-      const mark=(votedScores[g.id]?' ✓':'')+(g.id===currentId?' ●':'');
+      const liveTag=(g.id===currentId)?(LANG==='tr'?' · CANLI':' · LIVE'):'';
+      const mark=(votedScores[g.id]?' ✓':'')+liveTag;
       opt.textContent=(i+1)+'/'+total+' · '+g.name+mark;
       if(i===idx) opt.selected=true;
       sel.appendChild(opt);
@@ -527,7 +526,7 @@ function renderGame(){
     setState('vote');
     const gc=document.getElementById('gameCard');
     const isLive=(g.id===currentId);
-    const liveBadge=isLive?'<span class="live-badge"><span class="ldot"></span>'+S.live_now+'</span>':'';
+    const liveBadge=isLive?'<span class="live-badge">'+S.live_now+'</span>':'';
     gc.classList.toggle('live', isLive);   // rozet varken içeriği aşağı it (çakışma yok)
     gc.innerHTML=liveBadge+'<span class="g-team"></span><span class="g-name"></span>';
     gc.querySelector('.g-team').textContent=localGrpLabel(groupId,groupLabel);
@@ -670,10 +669,10 @@ body{
 .wrap{width:100%; max-width:480px; display:flex; flex-direction:column; gap:8px; flex:1}
 .top{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:2px 4px}
 .top .group-name{
-  font:800 13px var(--font-display); letter-spacing:.04em; text-transform:uppercase;
-  color:var(--accent); display:flex; align-items:center; gap:7px;
+  font:800 13px var(--font-display); letter-spacing:.06em; text-transform:uppercase;
+  color:var(--accent); display:flex; align-items:center; gap:6px;
+  border-left:3px solid var(--accent); padding-left:9px; line-height:1.1;
 }
-.top .group-name .gdot{width:7px; height:7px; border-radius:50%; background:var(--accent); box-shadow:var(--glow)}
 .top .jam-id{font:600 10.5px var(--font-mono); color:var(--text-muted); letter-spacing:.06em; white-space:nowrap}
 .lang-sel{height:30px; max-width:120px; border-radius:15px; border:1px solid var(--border);
   background:color-mix(in srgb, var(--surface) 84%, transparent); color:var(--text-muted);
@@ -732,7 +731,7 @@ h1{font:800 17px var(--font-display); letter-spacing:.02em; margin-bottom:4px}
 <div class="toast" id="toast"></div>
 <div class="wrap">
   <div class="top">
-    <span class="group-name" id="grpName"><span class="gdot"></span><span id="grpLabel">__LABEL__</span> · <span id="codesWord"></span></span>
+    <span class="group-name" id="grpName"><span id="grpLabel">__LABEL__</span> · <span id="codesWord"></span></span>
     <span style="display:flex;align-items:center;gap:8px">
       <span class="jam-id">__JAM__</span>
       <select class="lang-sel" id="voterLang" aria-label="language"></select>

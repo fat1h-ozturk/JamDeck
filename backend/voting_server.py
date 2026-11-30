@@ -63,18 +63,16 @@ def _load_i18n():
     return _I18N_CACHE
 
 
-_LANG_NAMES = {"tr": "Türkçe", "en": "English", "fr": "Français",
-               "de": "Deutsch", "es": "Español", "pt": "Português", "ja": "日本語"}
+_LANG_NAMES = {"tr": "Türkçe", "en": "English"}
 
 
 def voter_i18n_block(lang):
-    """Voter/Codes sayfasına gömülecek JS: TÜM diller + varsayılan kategori/grup
-    etiketleri + dil listesi. Telefondaki oy veren kendi dilini seçebilir (organizatörün
-    dili varsayılan); seçim cihazda (localStorage) hatırlanır. Sunucuya gidiş yok."""
+    """Voter/Codes sayfasına gömülecek JS: Türkçe (varsayılan) ve İngilizce +
+    varsayılan kategori/grup etiketleri. Seçim cihazda (localStorage) hatırlanır."""
     data = _load_i18n()
-    langs = list(data.keys()) or ["tr"]
-    if lang not in data:
-        lang = "tr" if "tr" in data else langs[0]
+    langs = [l for l in ("tr", "en") if l in data] or ["tr"]
+    if lang not in langs:
+        lang = "tr" if "tr" in langs else langs[0]
     voter = {l: (data[l] or {}).get("voter", {}) for l in langs}
     vd = {l: (data[l] or {}).get("vote_defaults", {"cat": {}, "grp": {}}) for l in langs}
     meta = [{"code": l, "name": _LANG_NAMES.get(l, l)} for l in langs]
