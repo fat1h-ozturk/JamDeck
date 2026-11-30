@@ -23,7 +23,8 @@ def main():
         from backend.overlay import run_overlay
         mins = sys.argv[2] if len(sys.argv) > 2 else "5"
         accent = sys.argv[3] if len(sys.argv) > 3 else "#00f2ff"
-        run_overlay(mins, accent)
+        parent_pid = sys.argv[4] if len(sys.argv) > 4 else None
+        run_overlay(mins, accent, parent_pid)
         return
 
     # High-DPI awareness (Windows)
@@ -60,6 +61,8 @@ def main():
         webview.start(gui="edgechromium", debug="--debug" in sys.argv)
     except Exception:
         webview.start(debug="--debug" in sys.argv)   # son çare: varsayılan motor
+    finally:
+        api._kill_overlay()   # pencere kapanınca sayaç ekranda kalmasın
 
 
 if __name__ == "__main__":

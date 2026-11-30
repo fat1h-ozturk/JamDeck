@@ -1,7 +1,7 @@
 # JamDeck — Sürüm Yayınlama Rehberi
 
 Uygulamanın içinde güncelleme sistemi var ve depo **uygulamaya gömülü**:
-`backend/version.py` → `UPDATE_REPO = "tarikyzco/JamDeck"`. Uygulama açılışta ve
+`backend/version.py` → `UPDATE_REPO = "fat1h-ozturk/JamDeck"`. Uygulama açılışta ve
 "Güncellemeleri Denetle" butonuyla bu deponun son Release'ini kontrol eder,
 zip'i indirir, tek tıkla kendini günceller (ayarlar/oylar/kodlar korunur).
 
