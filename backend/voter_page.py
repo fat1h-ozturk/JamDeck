@@ -140,7 +140,7 @@ button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 .nav-step:disabled{opacity:.32; cursor:not-allowed}
 .nav-picker{position:relative; flex:1; min-width:0}
 .nav-select{
-  width:100%; min-height:42px; padding:8px 32px 8px 12px;
+  width:100%; min-height:42px; padding:8px 38px 8px 12px;
   background:color-mix(in srgb, var(--surface) 88%, transparent);
   border:1px solid color-mix(in srgb, var(--accent) 32%, var(--border));
   border-radius:var(--radius-sm);
@@ -152,7 +152,7 @@ button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 .nav-select option{background:var(--surface); color:var(--text)}
 .nav-caret{
   position:absolute; right:11px; top:50%; transform:translateY(-50%);
-  pointer-events:none; color:var(--accent); font-size:13px; line-height:1;
+  pointer-events:none; color:var(--accent); display:flex; align-items:center; justify-content:center;
 }
 .nav-btn{
   flex:1 0 100%; min-height:38px; padding:7px 12px;
@@ -290,7 +290,7 @@ body[data-state="waiting"] .waiting{display:flex}
     <button class="nav-step" id="prevBtn" type="button" aria-label="Previous">‹</button>
     <div class="nav-picker">
       <select class="nav-select" id="gameSelect" aria-label="Select game"></select>
-      <span class="nav-caret" aria-hidden="true">▾</span>
+      <span class="nav-caret" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
     </div>
     <button class="nav-step" id="nextStepBtn" type="button" aria-label="Next">›</button>
     <button class="nav-btn highlight" id="nextBtn" type="button" hidden></button>
