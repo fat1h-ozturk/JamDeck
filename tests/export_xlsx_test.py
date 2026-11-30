@@ -8,6 +8,10 @@ import os
 import sys
 import tempfile
 
+# Gerçek kullanıcı verisine (%LOCALAPPDATA%\JamDeck) ASLA dokunma:
+# backend import edilmeden önce veri klasörünü geçici dizine yönlendir.
+os.environ["LOCALAPPDATA"] = tempfile.mkdtemp(prefix="jamdeck_test_")
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from backend.voting_server import VotingServer  # noqa: E402

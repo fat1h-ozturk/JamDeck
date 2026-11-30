@@ -153,6 +153,7 @@ def backup_state(install_dir, backup_dir=BACKUP_DIR):
 #   ortamda "input redirection not supported" diye patlar; ping her yerde çalışır.
 # - Emniyet sibobu: ~30 sn içinde kapanmazsa süreç zorla kapatılır, güncelleme sürer.
 BAT_TEMPLATE = r"""@echo off
+chcp 65001 >nul
 setlocal EnableDelayedExpansion
 set "PID={pid}"
 set "SRC={src_dir}"
@@ -216,9 +217,9 @@ def write_apply_bat(pid, src_dir, install_dir, exe_path,
         backup_dir=backup_dir, exe_path=exe_path, zip_path=zip_path,
     )
     bat_path = Path(bat_path)
-    # cmd.exe Türkçe karakterli yolları cp1254/OEM bekler; ASCII dışına çıkmamak
-    # için yollar zaten sistemden geliyor — yine de errors=replace ile garanti
-    with open(bat_path, "w", encoding="cp1254", errors="replace", newline="\r\n") as f:
+    # cmd.exe bat'ı OEM kod sayfasıyla (TR: 857) okur; cp1254 yazılınca Türkçe harfli
+    # yollar bozuluyordu. UTF-8 yaz + bat başında "chcp 65001" (BOM'suz olmalı).
+    with open(bat_path, "w", encoding="utf-8", newline="\r\n") as f:
         f.write(content)
     return bat_path
 
