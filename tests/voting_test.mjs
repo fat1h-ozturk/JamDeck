@@ -160,10 +160,11 @@ await page.click('#rgAll');
 await page.waitForTimeout(300);
 const pods = (await page.$$('.pod')).length;
 step('Top-3 podium rendered', pods === 3, `pods=${pods}`);
-const firstScore = await page.$eval('.pod.first .score-badge', el => el.textContent.trim()).catch(()=>'');
-step('winner has score badge', firstScore.length > 0, firstScore);
-const gbars = (await page.$$('.pod.first .gbar')).length;
-step('per-group bars on winner', gbars > 0, `bars=${gbars}`);
+// puanlar sonuç ekranında GİZLİ (yalnız sıralama); puan rozeti / çubuğu olmamalı
+const scoreBits = (await page.$$('#resStage .score-badge, #resStage .gbar, #resStage .legend')).length;
+step('results show no scores (badge/bars hidden)', scoreBits === 0, `found=${scoreBits}`);
+const winnerName = await page.$eval('.pod.first .p-name', el => el.textContent.trim()).catch(()=>'');
+step('winner name shown', winnerName.length > 0, winnerName);
 
 // 7e. variant switch: Top 5 -> rank list
 await page.click('#resultSeg button[data-variant="top5"]');

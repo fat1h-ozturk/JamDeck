@@ -22,14 +22,14 @@
 
 /* ─────────────────────────── TEMA DEĞİŞKENLERİ ─────────────────────────── */
 :root{
-  /* Frostbite (varsayılan koyu tema) */
-  --bg:#050a14; --bg-2:#080e1c;
-  --surface:#0f1629; --surface-2:#141d33; --border:#1e293b;
-  --accent:#00f2ff; --accent-2:#0062ff; --accent-ink:#03121c;
-  --text:#ffffff; --text-muted:#94a3b8;
-  --success:#00e676; --warning:#ffab00; --error:#ff1744;
-  --radius:18px; --radius-sm:10px;
-  --glow-a:30%;
+  /* Studio (varsayılan koyu tema) */
+  --bg:#000000; --bg-2:#0a0a0a;
+  --surface:#0a0a0a; --surface-2:#171717; --border:#262626;
+  --accent:#ededed; --accent-2:#3b82f6; --accent-ink:#0a0a0a;
+  --text:#ededed; --text-muted:#a1a1a1;
+  --success:#22c55e; --warning:#f59e0b; --error:#ef4444;
+  --radius:8px; --radius-sm:4px;
+  --glow-a:0%;
   --glow:0 0 22px color-mix(in srgb, var(--accent) var(--glow-a), transparent);
   --shadow:0 6px 24px color-mix(in srgb, var(--bg) 55%, transparent);
   --font-display:system-ui,-apple-system,"Segoe UI",sans-serif;
@@ -455,12 +455,20 @@ body.kiosk-mode .sidebar{display:none}
 .group-row .coef{font:600 11.5px var(--font-mono); color:var(--accent)}
 .group-row .g-extra{display:flex; align-items:center; gap:7px}
 .group-row .g-extra .input{width:84px; padding:5px 9px; font-size:12px}
+.group-row .g-extra:has(.vg-names){flex-wrap:wrap}
+.group-row .g-extra .input.vg-names{width:100%; flex-basis:100%}
 .group-row .g-extra .input.vg-pin{width:110px; letter-spacing:.05em}
 .vg-codes-panel{grid-column:1/-1}
 .vg-codes-panel.open{padding-top:8px}
 .vg-codes-head{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; font-size:11.5px; color:var(--text-muted); flex-wrap:wrap}
 .vg-codes-actions{display:flex; gap:6px}
 .code-chips{display:flex; flex-wrap:wrap; gap:6px}
+.vg-names{width:100%; min-height:84px; resize:vertical; font:13px/1.45 var(--font-body)}
+.name-list{display:flex; flex-direction:column; gap:4px; max-height:260px; overflow:auto; margin-top:8px}
+.name-row{display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:10px; padding:6px 10px;
+  border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface-2); font-size:12.5px}
+.name-row .nm{font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.name-row.used .nm{color:var(--text-muted)}
 .code-chip{
   font-family:var(--font-mono); font-size:13px; font-weight:700; letter-spacing:.12em;
   padding:5px 9px; border-radius:7px; background:var(--surface-2);
@@ -548,7 +556,7 @@ body.kiosk-mode .sidebar{display:none}
 .legend i{width:9px; height:9px; border-radius:3px; display:inline-block}
 .rank-list{display:flex; flex-direction:column; gap:8px; max-width:880px; margin:0 auto}
 .rank-row{
-  display:grid; grid-template-columns:40px 1fr minmax(220px,300px) 70px; align-items:center; gap:14px;
+  display:grid; grid-template-columns:40px 1fr; align-items:center; gap:14px;
   background:color-mix(in srgb, var(--surface-2) 80%, transparent);
   border:1px solid var(--border); border-radius:var(--radius-sm); padding:9px 14px;
 }
@@ -618,7 +626,7 @@ body.kiosk-mode .sidebar{display:none}
 /* açıklanmış dereceler — sağ kenar mini liste */
 .cer-mini{position:absolute; right:28px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; gap:7px; width:min(290px,25vw); max-height:88vh; overflow:hidden}
 .cer-mini[hidden]{display:none}
-.cer-mini .cm-row{display:grid; grid-template-columns:36px 1fr auto; align-items:center; gap:10px; padding:8px 12px;
+.cer-mini .cm-row{display:grid; grid-template-columns:36px 1fr; align-items:center; gap:10px; padding:8px 12px;
   border-radius:var(--radius-sm); background:color-mix(in srgb,var(--surface-2) 78%,transparent); border:1px solid var(--border); animation:cerMiniIn .4s ease both}
 .cer-mini .cm-rk{font:800 16px var(--font-mono); color:var(--text-muted); text-align:center}
 .cer-mini .cm-name{font-weight:700; font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
@@ -1049,7 +1057,7 @@ function icon(name){ return ICONS[name]||""; }
 /* ===== src/themes.js ===== */
 /* ============================================================
    JamDeck — THEMES
-   8 presets + applyTheme + applyConfig + custom override.
+   presets + applyTheme + applyConfig + custom override.
    accentInk = accent dolgusu üstündeki metin rengi (--accent-ink).
    ============================================================ */
 
@@ -1089,6 +1097,18 @@ const THEME_PRESETS = {
     colors:{ bg:"#0a0a0a", bg2:"#101010", surface:"#161616", surface2:"#1e1e1e", border:"#2c2c2c",
              accent:"#f5f5f5", accent2:"#9ca3af", accentInk:"#101010", text:"#ffffff", textMuted:"#8a8a8a",
              success:"#cfcfcf", warning:"#bdbdbd", error:"#ff6b6b" }
+  },
+  studio:{
+    label:"Studio", mode:"dark", radius:8, glow:0,
+    colors:{ bg:"#000000", bg2:"#0a0a0a", surface:"#0a0a0a", surface2:"#171717", border:"#262626",
+             accent:"#ededed", accent2:"#3b82f6", accentInk:"#0a0a0a", text:"#ededed", textMuted:"#a1a1a1",
+             success:"#22c55e", warning:"#f59e0b", error:"#ef4444" }
+  },
+  studioLight:{
+    label:"Studio Light", mode:"light", radius:8, glow:0,
+    colors:{ bg:"#ffffff", bg2:"#fafafa", surface:"#ffffff", surface2:"#f5f5f5", border:"#e5e5e5",
+             accent:"#171717", accent2:"#2563eb", accentInk:"#ffffff", text:"#0a0a0a", textMuted:"#737373",
+             success:"#16a34a", warning:"#d97706", error:"#dc2626" }
   },
   daylight:{
     label:"Daylight", mode:"light",
@@ -1183,12 +1203,16 @@ function applyTheme(theme){
 
 /* Merge a preset into a theme config block (preserving radius/glow) */
 function themeFromPreset(presetKey, base){
-  const p = THEME_PRESETS[presetKey] || THEME_PRESETS.frostbite;
+  const p = THEME_PRESETS[presetKey] || THEME_PRESETS.studio;
+  const prevP = base && THEME_PRESETS[base.preset];
+  const fixedPrev = !!(prevP && prevP.radius!=null);
   return {
     preset:presetKey,
     colors:{...p.colors},
-    radius:(base && base.radius!=null)?base.radius:18,
-    glow:(base && base.glow!=null)?base.glow:1.0,
+    // köşe/parıltıyı kendi taşıyan bir temadan (Studio) çıkılıyorsa varsayılana dön;
+    // aksi halde kullanıcının ayarı korunur
+    radius:(p.radius!=null)?p.radius:(base && base.radius!=null && !fixedPrev)?base.radius:18,
+    glow:(p.glow!=null)?p.glow:(base && base.glow!=null && !fixedPrev)?base.glow:1.0,
     mode:p.mode
   };
 }
@@ -1517,7 +1541,7 @@ function makeEffectController(canvas){
 const DEFAULT_CONFIG = {
   jam:    { name:"Demo Jam", tagline:"Game Jam", logo:null, background:null, language:"tr", nameSize:14, taglineSize:11, nameFont:"", taglineFont:"" },
   itch:   { jamUrl:"", apiKey:"" },
-  theme:  { preset:"frostbite", colors:{...THEME_PRESETS.frostbite.colors}, radius:18, glow:1.0 },
+  theme:  { preset:"studio", colors:{...THEME_PRESETS.studio.colors}, radius:8, glow:0 },
   effect: { name:"snow", intensity:150, enabled:true },
   launcher:{ defaultMinutes:5, onTimeUp:"kill", killDelay:3, timerOverlay:true, kioskLock:true },
   paths:  { gamesDir:"C:\\JamGames" },
@@ -1692,12 +1716,15 @@ function makeBridge(){
           for(let i=0;i<n;i++) codes.push(prev[i]||{code:("MK"+k.slice(0,1).toUpperCase()+(i+1)).slice(0,5).toUpperCase(),claimed:i===0});
           this.__codes[k]=codes;
         }
-        const seats=access==="codes"?codes.length:(g.limit||0);
-        const used=access==="codes"?codes.filter(c=>c.claimed).length:0;
-        out[k]={access,codes,seats,used,limit:g.limit||0};
+        const names=access==="names"?(g.names||[]).map((n,i)=>({name:n,claimed:i===0&&!(this.__released||{})[k+"|"+n]})):[];
+        const seats=access==="codes"?codes.length:(access==="names"?names.length:(g.limit||0));
+        const used=access==="codes"?codes.filter(c=>c.claimed).length:(access==="names"?names.filter(n=>n.claimed).length:0);
+        out[k]={access,codes,names,seats,used,limit:g.limit||0};
       });
       return Promise.resolve({ok:true,groups:out});
     },
+    releaseAllNames(group){ this.__released=this.__released||{}; ((CONFIG.voting.groups[group]||{}).names||[]).forEach(n=>this.__released[group+"|"+n]=true); return Promise.resolve({ok:true}); },
+    releaseName(group,name){ this.__released=this.__released||{}; this.__released[group+"|"+name]=true; return Promise.resolve({ok:true,released:1}); },
     regenerateCodes(group){
       this.__codes=this.__codes||{};
       const g=(CONFIG&&CONFIG.voting&&CONFIG.voting.groups&&CONFIG.voting.groups[group])||{};
@@ -1804,6 +1831,7 @@ function makeBridge(){
 (function(){
   const PRESET_ORDER = ["frostbite","ember","synthwave","forest","royal","mono",
                         "ocean","sunset","cyber","aurora","bloodmoon","midnight",
+                        "studio","studioLight",
                         "daylight","paper","mint","candy"];
   // Windows'ta hazır bulunan güvenli font seçenekleri (çevrimdışı, CDN yok)
   const FONT_CHOICES = [
@@ -2862,6 +2890,8 @@ function makePyBridge(){
     resetVotes:        ()        => api.resetVotes(),
     getAccessCodes:    ()        => api.getAccessCodes(),
     regenerateCodes:   (g)       => api.regenerateCodes(g),
+    releaseName:       (g,n)     => api.releaseName(g,n),
+    releaseAllNames:   (g)       => api.releaseAllNames(g),
 
     startDownload:  (url, key) => api.startDownload(url, key),
     cancelDownload: ()         => api.cancelDownload(),
@@ -3630,6 +3660,13 @@ function accessExtra(k,g,access){
     return `<input class="input mono vg-pin" data-grp-pin="${k}" placeholder="${t("vote_pin_ph")}" value="${escAttr(g.pin)}"${lk}>
       <input type="number" min="0" max="9999" class="input" data-grp-limit="${k}" value="${g.limit||0}" title="${t("vote_limit")}"${lk}><span class="muted" style="font-size:11px">${t("vote_limit")}</span>`;
   }
+  if(access==="names"){
+    // isim listesi oylama sırasında da düzenlenebilir (geç gelen eklenir) → kilitli değil
+    const n=(g.names||[]).length;
+    return `<textarea class="input vg-names" data-grp-names="${k}" rows="4" placeholder="${escAttr(t("vote_names_ph"))}">${escAttr((g.names||[]).join("\n"))}</textarea>
+      <span class="muted" style="font-size:11px" data-grp-names-n="${k}">${n} ${t("vote_names_count")}</span>
+      <button class="btn btn-secondary btn-sm" data-grp-codesbtn="${k}">${t("vote_show_names")}</button>`;
+  }
   if(access==="codes"){
     return `<input type="number" min="0" max="500" class="input" data-grp-count="${k}" value="${g.codeCount||0}" title="${t("vote_code_count")}"${lk}><span class="muted" style="font-size:11px">${t("vote_code_count")}</span>
       <button class="btn btn-secondary btn-sm" data-grp-codesbtn="${k}">${t("vote_show_codes")}</button>`;
@@ -3654,6 +3691,7 @@ function renderVoteGroups(){
           <button data-val="open" class="${access==="open"?"active":""}"${seglk}>${t("vote_access_open")}</button>
           <button data-val="pin" class="${access==="pin"?"active":""}"${seglk}>${t("vote_access_pin")}</button>
           <button data-val="codes" class="${access==="codes"?"active":""}"${seglk}>${t("vote_access_codes")}</button>
+          <button data-val="names" class="${access==="names"?"active":""}"${seglk}>${t("vote_access_names")}</button>
         </div>
         <div class="g-extra">${accessExtra(k,g,access)}</div>
       </div>
@@ -3664,13 +3702,28 @@ function renderVoteGroups(){
 }
 
 let _codesOpen={};
-function updateCodesBtn(k){ const b=$(`[data-grp-codesbtn="${k}"]`); if(b) b.textContent=_codesOpen[k]?t("vote_hide_codes"):t("vote_show_codes"); }
+function updateCodesBtn(k){ const b=$(`[data-grp-codesbtn="${k}"]`); if(!b) return;
+  const nm=(CONFIG.voting.groups[k]||{}).access==="names";
+  b.textContent=_codesOpen[k]?t(nm?"vote_hide_names":"vote_hide_codes"):t(nm?"vote_show_names":"vote_show_codes"); }
 async function renderCodesPanel(k){
   const panel=$(`.vg-codes-panel[data-grp-panel="${k}"]`); if(!panel) return;
   if(!Bridge.getAccessCodes){ panel.innerHTML=`<div class="vg-codes-hint">${t("vote_codes_need_server")}</div>`; return; }
   const res=await Bridge.getAccessCodes();
   if(!res||!res.ok){ panel.innerHTML=`<div class="vg-codes-hint">${t("vote_codes_need_server")}</div>`; return; }
   const info=(res.groups&&res.groups[k])||{codes:[]};
+  if(info.access==="names"){
+    const names=info.names||[];
+    const rows=names.map(n=>`<div class="name-row ${n.claimed?"used":""}">
+        <span class="nm">${escAttr(n.name)}</span>
+        <span class="muted">${t(n.claimed?"vote_name_used":"vote_name_free")}</span>
+        ${n.claimed?`<button class="btn btn-ghost btn-sm" data-name-release="${escAttr(n.name)}" data-grp-of="${k}">${t("vote_name_release")}</button>`:""}
+      </div>`).join("");
+    panel.innerHTML=`<div class="vg-codes-head"><span>${info.used||0}/${info.seats||0} ${t("vote_seat_used")}</span>
+        <div class="vg-codes-actions"><button class="btn btn-secondary btn-sm" data-names-release-all="${k}"${info.used?"":" disabled"}>${t("vote_names_release_all")}</button></div></div>
+      <div class="vg-codes-hint">${t("vote_names_hint")}</div>
+      <div class="name-list">${rows||`<div class="vg-codes-hint">${t("vote_names_empty")}</div>`}</div>`;
+    return;
+  }
   const codes=info.codes||[];
   if(!codes.length){ panel.innerHTML=`<div class="vg-codes-hint">${t("vote_codes_need_server")}</div>`; return; }
   const chips=codes.map(c=>`<span class="code-chip ${c.claimed?"used":""}" data-code="${c.code}" title="${t("vote_code_copy_hint")}">${c.code}</span>`).join("");
@@ -3924,9 +3977,7 @@ function buildResultsPoster(r){
     s+=`<text x="128" y="${y+58}" text-anchor="middle" dominant-baseline="central" font-size="34" font-weight="800" fill="${lead?ink:text}">${i+1}</text>`;
     const nm=wrapText(g.name||g.id,26)[0];
     s+=`<text x="184" y="${y+50}" font-size="34" font-weight="800" fill="${text}">${esc(nm)}</text>`;
-    s+=`<text x="${W-90}" y="${y+44}" text-anchor="end" font-size="48" font-weight="800" fill="${accent}">${(g.weighted!=null?g.weighted:0)}</text>`;
-    s+=`<text x="${W-90}" y="${y+74}" text-anchor="end" font-size="22" fill="${muted}">/ ${scale} · ${g.total_votes||0} ${esc(t("vote_votes"))}</text>`;
-    const withScore=gkeys.filter(k=>g.groups&&g.groups[k]&&g.groups[k].score!=null);
+    const withScore=[];   // puanlar gizli: çubuk/sayı çizme
     const barTop=y+92, barAreaH=cardH-100;
     const rows=Math.max(1,withScore.length);
     const rowH=Math.min(40,Math.floor(barAreaH/rows));
@@ -4052,6 +4103,10 @@ function wireVoting(){
       if(d.grpPin){ CONFIG.voting.groups[d.grpPin].pin=e.target.value; }
       if(d.grpLimit){ CONFIG.voting.groups[d.grpLimit].limit=Math.max(0,parseInt(e.target.value)||0); }
       if(d.grpCount){ CONFIG.voting.groups[d.grpCount].codeCount=Math.max(0,parseInt(e.target.value)||0); }
+      if(d.grpNames){ const k=d.grpNames;
+        CONFIG.voting.groups[k].names=e.target.value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+        const c=$(`[data-grp-names-n="${k}"]`); if(c) c.textContent=CONFIG.voting.groups[k].names.length+" "+t("vote_names_count");
+        if(_codesOpen[k]) setTimeout(()=>renderCodesPanel(k),500); }
       persistVoting();
     };
     groupsHost.onclick=async e=>{
@@ -4074,6 +4129,14 @@ function wireVoting(){
         if(navigator.clipboard) navigator.clipboard.writeText(chip.dataset.code)
           .then(()=>toast(`${t("vote_code_copied")}: ${chip.dataset.code}`,"success")).catch(()=>{});
         return; }
+      const na=e.target.closest("[data-names-release-all]"); if(na){ const k=na.dataset.namesReleaseAll;
+        modal({title:t("vote_names_release_all_q"), body:t("vote_names_release_all_warn"), danger:true, onConfirm:async()=>{
+          if(Bridge.releaseAllNames) await Bridge.releaseAllNames(k); await renderCodesPanel(k);
+        }}); return; }
+      const nr=e.target.closest("[data-name-release]"); if(nr){ const k=nr.dataset.grpOf, nm=nr.dataset.nameRelease;
+        modal({title:t("vote_name_release_q"), body:`<b>${escAttr(nm)}</b><br><br>${t("vote_name_release_warn")}`, danger:true, onConfirm:async()=>{
+          if(Bridge.releaseName) await Bridge.releaseName(k,nm); await renderCodesPanel(k);
+        }}); return; }
       const cp=e.target.closest("[data-grp-copy]"); if(cp){ copyCodes(cp.dataset.grpCopy); return; }
       const rg=e.target.closest("[data-grp-regen]"); if(rg){ const k=rg.dataset.grpRegen;
         modal({title:t("vote_regen_q"), body:t("vote_regen_warn"), danger:true, onConfirm:async()=>{
@@ -4265,8 +4328,6 @@ function renderResults(hostSel){
       <div class="p-cover" ${cover}></div>
       <span class="p-team">${meta.team||""}</span>
       <span class="p-name">${g.name||g.id}</span>
-      <span class="score-badge">${g.weighted!=null?g.weighted:0}<small>/${scale}</small></span>
-      ${gbarsHTML(g,scale,gkeys,glabel)}
     </div>`;
   }).join("")}</div></div>`;
   if(RES_VARIANT!=="top3"){
@@ -4277,13 +4338,11 @@ function renderResults(hostSel){
         return `<div class="rank-row" data-rank="${i+1}">
           <span class="rk">${i+1}</span>
           <div class="r-meta"><div class="r-name">${g.name||g.id}</div><div class="r-team">${meta.team||""}</div></div>
-          ${gbarsHTML(g,scale,gkeys,glabel)}
-          <span class="score-badge">${g.weighted!=null?g.weighted:0}</span>
         </div>`;
       }).join("")}</div>`;
     }
   }
-  host.innerHTML=headHTML+bodyHTML+legend;
+  host.innerHTML=headHTML+bodyHTML;
 }
 
 async function saveResultPng(){
@@ -4499,14 +4558,13 @@ function cerRender(animate){
   const revealed=C.order.slice(0,C.pos).filter(rk=>rk!==rank).sort((a,b)=>a-b);
   const miniHTML=revealed.length?`<div class="cer-mini">${revealed.map(rk=>{
     const gg=C.list[rk-1]||{};
-    return `<div class="cm-row"><span class="cm-rk">${rk}</span><span class="cm-name">${gg.name||gg.id||""}</span><span class="cm-sc">${gg.weighted!=null?gg.weighted:0}</span></div>`;
+    return `<div class="cm-row"><span class="cm-rk">${rk}</span><span class="cm-name">${gg.name||gg.id||""}</span></div>`;
   }).join("")}</div>`:"";
   stage.innerHTML=`<div class="cer-reveal ${cls}">
       <div class="cer-badge">${badge}</div>
       ${cerCover(meta)}
       <span class="cer-team">${meta.team||""}</span>
       <span class="cer-name">${g.name||g.id||""}</span>
-      <span class="cer-score">${g.weighted!=null?g.weighted:0}<small>/${scale}</small></span>
     </div>${miniHTML}`;
   if(animate){
     cerSetFx(rank);

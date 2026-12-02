@@ -8,6 +8,7 @@ import shutil
 import socket
 import secrets
 import threading
+import unicodedata
 import urllib.parse
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from socketserver import ThreadingMixIn
@@ -140,6 +141,18 @@ def get_lan_ip() -> str:
         return lan[0]
     return ips[0] if ips else "127.0.0.1"
 
+_TR_FOLD = str.maketrans("çğıöşüâîû", "cgiosuaiu")
+
+
+def norm_name(s):
+    """İsim karşılaştırma anahtarı: büyük/küçük harf, Türkçe harf (ş/s, ı/i…),
+    noktalama ve fazla boşluk farkı yok sayılır. "  AHMET  Yılmaz" == "ahmet yilmaz"."""
+    s = str(s or "").replace("İ", "i").replace("I", "ı").lower().translate(_TR_FOLD)
+    s = unicodedata.normalize("NFKD", s)
+    s = "".join(c for c in s if not unicodedata.combining(c))
+    return " ".join(re.sub(r"[^\w\s]", " ", s).split())
+
+
 class ThreadingHTTPServer(ThreadingMixIn, HTTPServer):
     allow_reuse_address = True
     daemon_threads = True
@@ -212,7 +225,9 @@ class VotingServer:
         self.running = False
         self._lock = threading.Lock()
         # access control (Faz 2): per-group one-time codes + authorized voters
-        self.access = {"codes": {}, "authorized": {}}  # codes: grp->[{code,voter,ts}]; authorized: grp->[voterId]
+        # codes: grp->[{code,voter,ts}]; authorized: grp->[voterId];
+        # names: grp->{isimAnahtarı: [voterId,...]} (isim listesiyle giriş)
+        self.access = {"codes": {}, "authorized": {}, "names": {}}
         self._rate = {}  # ip -> [timestamps] for per-IP rate limiting
         self.brand = {}  # {jamName, colors, radius, glow} — voter sayfası teması
 
@@ -427,7 +442,7 @@ class VotingServer:
         """Write the detailed, formatted technical results workbook (openpyxl).
 
         7 sheets:
-        1) Özet (ranked, per-group avgs, team & itch link, median/stdev/min/max + BarChart)
+        1) Özet (ranked, per-group avgs, team & itch link)
         2) Kategori Kırılımı (game x category overall)
         3) Grup Kırılımı (per group: game x category + vote count)
         4) Ham Oylar (every raw vote, for audit)
@@ -437,7 +452,6 @@ class VotingServer:
         """
         import statistics
         from openpyxl import Workbook
-        from openpyxl.chart import BarChart, Reference
         from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
         from openpyxl.utils import get_column_letter
 
@@ -504,7 +518,7 @@ class VotingServer:
         # ---- Sheet 1: Özet ------------------------------------------------
         ws = wb.active
         ws.title = "Özet"
-        header = ["#", "Oyun", f"Ağırlıklı Toplam (/{scale})", "Toplam Oy"]
+        header = ["#", "Oyun", f"Sonuç Puanı (/{scale})", "Toplam Oy"]
         header += [f"{glabel(n)} Ort." for n in group_names]
         header += ["Takım / Geliştirici", "itch.io Linki"]
         ws.append(header)
@@ -523,23 +537,6 @@ class VotingServer:
         style_header(ws)
         ws.freeze_panes = "A2"
         autosize(ws, [5, 30, 18, 10] + [13] * len(group_names) + [22, 34])
-
-        # Automatic BarChart below the summary table (when at least 1 game)
-        if games:
-            chart = BarChart()
-            chart.type = "bar"
-            chart.style = 10
-            chart.title = f"Ağırlıklı Puan Sıralaması (/{scale})"
-            chart.y_axis.title = "Oyun"
-            chart.x_axis.title = "Puan"
-            chart.legend = None
-            data_ref = Reference(ws, min_col=3, min_row=1, max_row=len(games) + 1)
-            cats_ref = Reference(ws, min_col=2, min_row=2, max_row=len(games) + 1)
-            chart.add_data(data_ref, titles_from_data=True)
-            chart.set_categories(cats_ref)
-            chart.width = 20
-            chart.height = max(8, min(22, len(games) * 0.9 + 3))
-            ws.add_chart(chart, f"B{len(games) + 4}")
 
         # ---- Sheet 2: Kategori Kırılımı (game x category overall) ---------
         ws = wb.create_sheet("Kategori Kırılımı")
@@ -578,7 +575,7 @@ class VotingServer:
             when = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ts)) if ts else ""
             scores = v.get("scores", {}) or {}
             row = [glabel(v.get("group", "")), v.get("game_name", v.get("game_id", "")),
-                   v.get("voter", ""), when]
+                   self.voter_name(v.get("group", ""), v.get("voter")) or v.get("voter", ""), when]
             row += [scores.get(cid) for cid in cat_ids]
             ws.append(row)
         style_header(ws)
@@ -658,7 +655,7 @@ class VotingServer:
                     flags.append(f"Çok hızlı oy ({avg_gap:.1f}sn)")
             status_txt = ", ".join(flags) if flags else "Normal"
             ws.append([
-                glabel(grp), voter, len(voted_gids), len(missing),
+                glabel(grp), self.voter_name(grp, voter) or voter, len(voted_gids), len(missing),
                 avg_v, status_txt, ", ".join(missing) if missing else "—"
             ])
             if flags:
@@ -840,7 +837,7 @@ class VotingServer:
     # ----------------------------------------------------------- access control
 
     def _load_access(self):
-        self.access = {"codes": {}, "authorized": {}}
+        self.access = {"codes": {}, "authorized": {}, "names": {}}
         if os.path.exists(ACCESS_FILE):
             try:
                 with open(ACCESS_FILE, "r", encoding="utf-8") as f:
@@ -848,6 +845,7 @@ class VotingServer:
                 if isinstance(data, dict):
                     self.access["codes"] = data.get("codes", {}) or {}
                     self.access["authorized"] = data.get("authorized", {}) or {}
+                    self.access["names"] = data.get("names", {}) or {}
             except (json.JSONDecodeError, IOError):
                 pass
 
@@ -925,7 +923,18 @@ class VotingServer:
                 authorized = list(self.access["authorized"].get(gname, []))
                 voter_count = len({v["voter"] for v in self.votes
                                    if v["group"] == gname and v.get("voter")})
-                if access == "codes":
+                names = []
+                if access == "names":
+                    claims = self.access["names"].get(gname, {})
+                    taken = {}
+                    for n in self._roster(gname):
+                        key = norm_name(n)
+                        i = taken.get(key, 0)
+                        taken[key] = i + 1
+                        names.append({"name": n, "claimed": i < len(claims.get(key, []))})
+                    seats = len(names)
+                    used = sum(1 for n in names if n["claimed"])
+                elif access == "codes":
                     seats = len(codes)
                     used = sum(1 for c in codes if c["claimed"])
                 elif access == "pin":
@@ -936,7 +945,7 @@ class VotingServer:
                     seats = limit
                     # limitli open: koltuk = rezerve edilmiş giriş; limitsiz: katılım
                     used = len(authorized) if limit > 0 else voter_count
-                out[gname] = {"access": access, "codes": codes,
+                out[gname] = {"access": access, "codes": codes, "names": names,
                               "seats": seats, "used": used,
                               "limit": int(gcfg.get("limit", 0) or 0)}
         return out
@@ -984,8 +993,8 @@ class VotingServer:
         is a reserved admission; codes handle capacity at claim time."""
         gcfg = self.config.get("groups", {}).get(group, {})
         access = gcfg.get("access", "open")
-        if access == "codes":
-            return False  # codes themselves are the seats; handled at claim time
+        if access in ("codes", "names"):
+            return False  # codes/names themselves are the seats; handled at claim time
         limit = int(gcfg.get("limit", 0) or 0)
         if limit <= 0:
             return False
@@ -1015,8 +1024,55 @@ class VotingServer:
             self._rate[key] = hits
         return True
 
-    def claim_access(self, group, voter, code=None, pin=None):
-        """Gate entry for pin/codes groups. Returns {ok} or {ok:False, error}."""
+    def _roster(self, group):
+        gcfg = self.config.get("groups", {}).get(group, {})
+        return [str(n).strip() for n in (gcfg.get("names") or []) if str(n).strip()]
+
+    def voter_name(self, group, voter):
+        """İsimle girilmiş gruplarda voterId → listedeki isim (yoksa None)."""
+        if not voter:
+            return None
+        claims = self.access.get("names", {}).get(group, {})
+        roster = {norm_name(n): n for n in self._roster(group)}
+        for key, voters in claims.items():
+            if voter in voters:
+                return roster.get(key) or key
+        return None
+
+    def release_all_names(self, group):
+        """Prova sonrası / yeni etkinlik: grubun TÜM isim bağlarını temizle.
+        Oylar silinmez (onlar için "Oylamayı Sıfırla")."""
+        with self._lock:
+            claims = self.access["names"].pop(group, {}) or {}
+            voters = {v for lst in claims.values() for v in lst}
+            authd = self.access["authorized"].get(group, [])
+            self.access["authorized"][group] = [v for v in authd if v not in voters]
+            self._state_ver += 1
+            self._save_access()
+        return {"ok": True, "released": len(voters)}
+
+    def release_name(self, group, name):
+        """Organizatör: ismi serbest bırak. O isimle giren cihaz(lar)ın yetkisi ve
+        bu gruptaki oyları silinir; isim yeniden kullanılabilir (yanlış kişi
+        aldıysa gerçek kişi kendi telefonuyla girer)."""
+        key = norm_name(name)
+        with self._lock:
+            voters = self.access["names"].get(group, {}).pop(key, [])
+            if voters:
+                authd = self.access["authorized"].get(group, [])
+                self.access["authorized"][group] = [v for v in authd if v not in voters]
+                before = len(self.votes)
+                self.votes = [v for v in self.votes
+                              if not (v.get("group") == group and v.get("voter") in voters)]
+                if len(self.votes) != before:
+                    self._rebuild_index()
+                    self._save_votes()
+                self._state_ver += 1
+                self._save_access()
+        return {"ok": True, "released": len(voters)}
+
+    def claim_access(self, group, voter, code=None, pin=None, name=None):
+        """Gate entry for pin/codes/names groups. Returns {ok} or {ok:False, error}."""
         gcfg = self.config.get("groups", {}).get(group, {})
         access = gcfg.get("access", "open")
         if access == "open":
@@ -1036,6 +1092,24 @@ class VotingServer:
                 if limit > 0 and len(authd) >= limit:
                     return {"ok": False, "error": "full"}
                 authd.append(voter)
+                self._save_access()
+                return {"ok": True}
+            if access == "names":
+                key = norm_name(name)
+                if not key:
+                    return {"ok": False, "error": "bad_name"}
+                # aynı isim listede N kez varsa N cihaz girebilir
+                seats = sum(1 for n in self._roster(group) if norm_name(n) == key)
+                if seats == 0:
+                    return {"ok": False, "error": "bad_name"}
+                claims = self.access["names"].setdefault(group, {}).setdefault(key, [])
+                if voter not in claims:
+                    if len(claims) >= seats:
+                        return {"ok": False, "error": "name_used"}
+                    claims.append(voter)
+                if voter not in authd:
+                    authd.append(voter)
+                self._state_ver += 1
                 self._save_access()
                 return {"ok": True}
             if access == "codes":
@@ -1289,7 +1363,8 @@ class VotingServer:
                         self._send_json({"ok": False, "error": "group disabled"}, 403)
                         return
                     res = server.claim_access(group, data.get("voter"),
-                                              code=data.get("code"), pin=data.get("pin"))
+                                              code=data.get("code"), pin=data.get("pin"),
+                                              name=data.get("name"))
                     # 200 even for ok:false — a mistyped code/PIN is normal voter
                     # flow, not an HTTP error (the body carries ok/error). Avoids
                     # console-error noise on the phone.

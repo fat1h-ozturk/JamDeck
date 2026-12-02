@@ -132,16 +132,16 @@ DEFAULT_CONFIG = {
         "taglineFont": "",
     },
     "theme": {
-        "preset": "frostbite",
+        "preset": "studio",
         "colors": {
-            "bg": "#050a14", "bg2": "#080e1c", "surface": "#0f1629",
-            "surface2": "#141d33", "border": "#1e293b",
-            "accent": "#00f2ff", "accent2": "#0062ff",
-            "text": "#ffffff", "textMuted": "#94a3b8",
-            "success": "#00e676", "warning": "#ffab00", "error": "#ff1744",
+            "bg": "#000000", "bg2": "#0a0a0a", "surface": "#0a0a0a",
+            "surface2": "#171717", "border": "#262626",
+            "accent": "#ededed", "accent2": "#3b82f6", "accentInk": "#0a0a0a",
+            "text": "#ededed", "textMuted": "#a1a1a1",
+            "success": "#22c55e", "warning": "#f59e0b", "error": "#ef4444",
         },
-        "radius": 18,
-        "glow": 1.0,
+        "radius": 8,
+        "glow": 0.0,
     },
     "effect": {"name": "snow", "intensity": 150, "enabled": True},
     "launcher": {
@@ -1445,6 +1445,25 @@ class JamDeckAPI:
         if self._voting is not None and self._voting.is_running:
             try:
                 return {"ok": True, "groups": self._voting.get_access_codes()}
+            except Exception as e:
+                return {"ok": False, "error": str(e)}
+        return {"ok": False, "error": "not_running"}
+
+    def releaseName(self, group, name):
+        """İsim listesi: yanlış kişinin aldığı ismi serbest bırak (o cihazın bu
+        gruptaki oyları silinir)."""
+        if self._voting is not None and self._voting.is_running:
+            try:
+                return self._voting.release_name(group, name)
+            except Exception as e:
+                return {"ok": False, "error": str(e)}
+        return {"ok": False, "error": "not_running"}
+
+    def releaseAllNames(self, group):
+        """İsim listesi: tüm isim bağlarını temizle (prova sonrası). Oylar kalır."""
+        if self._voting is not None and self._voting.is_running:
+            try:
+                return self._voting.release_all_names(group)
             except Exception as e:
                 return {"ok": False, "error": str(e)}
         return {"ok": False, "error": "not_running"}
