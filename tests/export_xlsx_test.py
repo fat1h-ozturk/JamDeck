@@ -64,11 +64,11 @@ check("7 expected sheets", wb.sheetnames == expected, str(wb.sheetnames))
 # --- Özet: header + ranking + per-group columns + stats + team/url + chart ---
 ws = wb["Özet"]
 hdr = [c.value for c in ws[1]]
-check("Özet header starts correctly", hdr[:4] == ["#", "Oyun", "Ağırlıklı Toplam (/10)", "Toplam Oy"], str(hdr))
+check("Özet header starts correctly", hdr[:4] == ["#", "Oyun", "Sonuç Puanı (/10)", "Toplam Oy"], str(hdr))
 check("Özet has per-group avg columns", "Jüri Ort." in hdr and "Seyirci Ort." in hdr, str(hdr))
 check("Özet has team & itch columns", "Takım / Geliştirici" in hdr and "itch.io Linki" in hdr and "Medyan" not in hdr, str(hdr))
 check("Ekip (disabled) excluded from groups", "Ekip Ort." not in hdr, str(hdr))
-check("Özet includes BarChart", len(ws._charts) == 1, f"charts={len(ws._charts)}")
+check("Özet has no chart", len(ws._charts) == 0, f"charts={len(ws._charts)}")
 r2 = [c.value for c in ws[2]]
 r3 = [c.value for c in ws[3]]
 check("rank 1 is Alpha (highest weighted)", r2[1] == "Alpha", f"{r2[1]} weighted={r2[2]}")

@@ -28,9 +28,9 @@ await page.evaluate(() => navigate('setup'));
 await page.waitForTimeout(500);
 step('setup screen activates', await page.$eval('#screen-setup', el => el.classList.contains('active')).catch(()=>false));
 
-// 3. theme preset gallery: 16 cards with previews (8 orijinal + 8 yeni palet)
+// 3. theme preset gallery: 18 cards with previews (16 palet + Studio koyu/açık)
 const themeCards = await page.$$('.theme-card');
-step('16 theme preset cards', themeCards.length === 16, `count=${themeCards.length}`);
+step('18 theme preset cards', themeCards.length === 18, `count=${themeCards.length}`);
 
 // 4. fx gallery: 14 canvas thumbnails, sized (live previews)
 const fxThumbs = await page.$$('.fx-thumb');

@@ -107,7 +107,9 @@ button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
   border:1px solid var(--border); border-radius:var(--radius-sm);
   transition:border-color .16s, box-shadow .16s;
 }
+.gate-input.is-name{letter-spacing:normal; text-transform:none; font-family:inherit; font-size:18px}
 .gate-input::placeholder{color:color-mix(in srgb, var(--text-muted) 55%, transparent); letter-spacing:.2em}
+.gate-input.is-name::placeholder{letter-spacing:normal}
 .gate-input:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent)}
 .gate-btn{
   margin-top:10px; width:100%; max-width:240px; min-height:46px;
@@ -371,14 +373,14 @@ function setVoterLang(code){
 let access='open',authed=true,full=false;
 let toastTimer=null;
 function setState(st){document.body.dataset.state=st;}
-function accessErr(code){return ({bad_code:S.err_bad_code,code_used:S.err_code_used,bad_pin:S.err_bad_pin,full:S.err_full,rate:S.err_rate,'group disabled':S.err_group_disabled})[code]||S.err_generic;}
+function accessErr(code){return ({bad_name:S.err_bad_name,name_used:S.err_name_used,bad_code:S.err_bad_code,code_used:S.err_code_used,bad_pin:S.err_bad_pin,full:S.err_full,rate:S.err_rate,'group disabled':S.err_group_disabled})[code]||S.err_generic;}
 async function submitAccess(){
   const inp=document.getElementById('gateInput'),err=document.getElementById('gateErr'),btn=document.getElementById('gateBtn');
   const val=(inp.value||'').trim();if(!val)return;
   btn.disabled=true;err.textContent='';
   try{
     const body={t:TOKEN,voter:voterId};
-    if(access==='pin')body.pin=val;else body.code=val;
+    if(access==='pin')body.pin=val;else if(access==='names')body.name=val;else body.code=val;
     const resp=await fetch('/api/access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const data=await resp.json();
     if(data.ok){authed=true;document.getElementById('gate').dataset.mode='';renderGame();fetchCurrent();}
@@ -503,17 +505,22 @@ function renderGame(){
   if(!enabled){setState('closed');setDisabledMsg(S.closed_title,S.closed_sub);return;}
   if(full){setState('full');setDisabledMsg(S.full_title,S.full_sub);return;}
   if(access!=='open'&&!authed){
-    setState(access==='pin'?'gate-pin':'gate-code');
+    setState(access==='pin'?'gate-pin':(access==='names'?'gate-name':'gate-code'));
     if(gate.dataset.mode!==access){
       gate.dataset.mode=access;
-      document.getElementById('gateIc').textContent=(access==='pin')?'🔒':'🎟️';
-      document.getElementById('gateTitle').textContent=(access==='pin')?S.gate_pin_title:S.gate_code_title;
-      document.getElementById('gateSub').textContent=(access==='pin')?S.gate_pin_sub:S.gate_code_sub;
+      const isName=(access==='names');
+      document.getElementById('gateIc').textContent=(access==='pin')?'🔒':(isName?'🪪':'🎟️');
+      document.getElementById('gateTitle').textContent=(access==='pin')?S.gate_pin_title:(isName?S.gate_name_title:S.gate_code_title);
+      document.getElementById('gateSub').textContent=(access==='pin')?S.gate_pin_sub:(isName?S.gate_name_sub:S.gate_code_sub);
       document.getElementById('gateErr').textContent='';
       const inp=document.getElementById('gateInput');
-      inp.placeholder=(access==='pin')?'····':'········';
-      inp.maxLength=(access==='pin')?8:6;
+      inp.placeholder=(access==='pin')?'····':(isName?S.gate_name_ph:'········');
+      inp.maxLength=(access==='pin')?8:(isName?80:6);
       inp.inputMode=(access==='pin')?'numeric':'text';
+      // isim: kelime başı büyük harf + ad otomatik tamamlama; kod: hep büyük harf
+      inp.setAttribute('autocapitalize',isName?'words':'characters');
+      inp.setAttribute('autocomplete',isName?'name':'one-time-code');
+      inp.classList.toggle('is-name',isName);
       inp.value='';
     }
     return;
