@@ -255,6 +255,7 @@ def tailscale_state():
         out["msg"] = "status_parse_error"
         return out
     state = data.get("BackendState")
+    out["backendState"] = state
     out["loggedIn"] = (state == "Running")
     self_node = data.get("Self") or {}
     dns = (self_node.get("DNSName") or "").rstrip(".")
@@ -264,6 +265,31 @@ def tailscale_state():
     if not out["loggedIn"]:
         out["msg"] = "not_logged_in"
     return out
+
+
+def ensure_tailscale_running(timeout=45):
+    """Windows'ta Tailscale servisi, tepsi programı (tailscale-ipn.exe) açılana dek
+    "NoState"te bekler: giriş yapılmış olsa bile bağlanmaz, Funnel çalışmaz.
+    Bu durumda programı başlat ve servisin ayağa kalkmasını bekle. Son durumu döndürür."""
+    st = tailscale_state()
+    if not st["installed"] or st.get("backendState") not in (None, "NoState", "Starting"):
+        return st
+    ipn = os.path.join(os.path.dirname(tailscale_path()), "tailscale-ipn.exe")
+    if os.name == "nt" and os.path.exists(ipn):
+        _tunlog("backend %s -> tailscale-ipn baslatiliyor" % st.get("backendState"))
+        try:
+            subprocess.Popen([ipn], stdin=_DEVNULL, stdout=_DEVNULL, stderr=_DEVNULL,
+                             close_fds=True)
+        except Exception as e:
+            _tunlog("tailscale-ipn baslatilamadi: %s" % e)
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        time.sleep(2)
+        st = tailscale_state()
+        if st.get("backendState") not in (None, "NoState", "Starting"):
+            break
+    _tunlog("backend durumu: %s" % st.get("backendState"))
+    return st
 
 
 def funnel_enable_url(node_id=None):
