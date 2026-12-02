@@ -1366,7 +1366,9 @@ class JamDeckAPI:
                     self._emit("tunnel:progress", {"stage": "install", "pct": -1})
                     tun.ensure_tailscale(progress_cb=lambda pct: self._emit(
                         "tunnel:progress", {"stage": "install", "pct": pct}))
-                # 2) giriş yoksa login akışını tetikle + organizatörün girişini bekle
+                # 2) Tailscale programı kapalıysa servis "NoState"te kalır → başlat
+                tun.ensure_tailscale_running()
+                # 3) giriş yoksa login akışını tetikle + organizatörün girişini bekle
                 if not tun.tailscale_state()["loggedIn"]:
                     self._emit("tunnel:progress", {"stage": "login", "pct": -1})
                     tun.tailscale_up()
@@ -1382,7 +1384,7 @@ class JamDeckAPI:
                 # bağlanma sürerken oylama durdurulduysa funnel'ı hiç başlatma
                 if self._voting is None or not self._voting.is_running:
                     return
-                # 3) Funnel → sabit public adres
+                # 4) Funnel → sabit public adres
                 self._emit("tunnel:progress", {"stage": "connect", "pct": -1})
                 url = tun.funnel_start(port)
                 self._tunnel = True

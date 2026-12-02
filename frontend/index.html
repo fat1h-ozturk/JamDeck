@@ -2441,9 +2441,9 @@ function renderQrStage(){
   const st=_voteState;
   const groups=CONFIG.voting.groups||{};
   const keys=st?Object.keys(st.group_tokens||st.urls||{}).filter(k=>!groups[k]||groups[k].enabled):[];
-  if(!st||!keys.length){
+  if(!st||!keys.length||!_publicUrl){
     host.innerHTML=`<div class="empty-state">${icon("qr")}
-      <div class="es-title">${t("qr_stage_empty")}</div></div>`;
+      <div class="es-title">${t(st&&keys.length?"vote_links_offline":"qr_stage_empty")}</div></div>`;
     return;
   }
   if(!QR_GROUP||!keys.includes(QR_GROUP)) QR_GROUP=keys[0];
@@ -3756,9 +3756,10 @@ function voteBaseFor(st){
   return (port&&_voteIp)?`http://${_voteIp}:${port}`:null;
 }
 function voteLinkFor(st,k){
-  const gt=st&&st.group_tokens, tok=gt&&gt[k], base=voteBaseFor(st);
-  if(base&&tok) return `${base}/v/${tok}`;
-  return (st&&st.urls&&st.urls[k])||"";
+  // Sunucu yalnız bu bilgisayara açık (127.0.0.1): LAN adresi başka cihazdan açılmaz.
+  // İnternet adresi hazır değilse link YOK (çalışmayan link/QR göstermeyiz).
+  const gt=st&&st.group_tokens, tok=gt&&gt[k];
+  return (_publicUrl&&tok)?`${_publicUrl}/v/${tok}`:"";
 }
 function renderVoteLinks(st){
   const host=$("#voteLinks"), ipSel=$("#voteIpSel"); if(!host) return;
@@ -3769,6 +3770,14 @@ function renderVoteLinks(st){
   if(_inetPending && !_publicUrl){
     if(ipSel) ipSel.style.display="none";
     host.innerHTML=`<div class="links-loading">${t("vote_internet_starting")}</div>`;
+    return;
+  }
+  if(!_publicUrl){
+    if(ipSel) ipSel.style.display="none";
+    host.innerHTML=`<div class="links-loading">${t("vote_links_offline")}</div>
+      <div style="margin-top:10px"><button class="btn btn-secondary" id="voteRetryBtn" style="width:100%">${t("vote_retry")}</button></div>`;
+    const rb=$("#voteRetryBtn");
+    if(rb) rb.onclick=()=>{ _inetPending=true; renderVoteLinks(_voteState); startInternetTunnel(); };
     return;
   }
   const groups=CONFIG.voting.groups;
