@@ -38,7 +38,7 @@ body.transparent{background:transparent}
 /* özel arka plan fotoğrafı (varsa en altta; OBS şeffaf modda gizlenir) */
 .cd-stage-bg{position:fixed; inset:0; z-index:0; background-size:cover; background-position:center;
   background-repeat:no-repeat; pointer-events:none; display:none}
-.cd-stage-bg::after{content:""; position:absolute; inset:0; background:rgba(0,0,0,.22)}
+.cd-stage-bg::after{content:""; position:absolute; inset:0; background:rgba(0,0,0,var(--bg-dim,.22))}
 body.transparent .cd-stage-bg{display:none !important}
 /* launcher'daki gibi arka plan efekti canvas'ı */
 #fx{position:fixed; inset:0; width:100%; height:100%; z-index:0; pointer-events:none}
@@ -286,7 +286,8 @@ function lang(){ return (CFG&&CFG.jam&&CFG.jam.language)==="en"?"en":"tr"; }
 function apply(){
   if(!CFG) return;
   const sig=JSON.stringify([CFG.theme&&CFG.theme.colors, CFG.countdown&&[CFG.countdown.style,
-    CFG.countdown.logoLeft,CFG.countdown.logoCenter,CFG.countdown.logoRight,CFG.countdown.background],
+    CFG.countdown.logoLeft,CFG.countdown.logoCenter,CFG.countdown.logoRight,CFG.countdown.background,
+    CFG.countdown.bgDim,CFG.countdown.bgBright],
     CFG.jam&&CFG.jam.logo, CFG.effect&&[CFG.effect.name,CFG.effect.intensity,CFG.effect.enabled]]);
   if(sig===lastApplied) return;
   lastApplied=sig;
@@ -296,7 +297,10 @@ function apply(){
   const cd=CFG.countdown||{};
   const bgEl=document.getElementById("cdBg");
   if(bgEl){
-    if(cd.background){ bgEl.style.backgroundImage=`url("${cd.background}")`; bgEl.style.display="block"; }
+    if(cd.background){ bgEl.style.backgroundImage=`url("${cd.background}")`; bgEl.style.display="block";
+      const dim=(cd.bgDim==null||isNaN(+cd.bgDim))?22:Math.max(0,Math.min(80,+cd.bgDim));
+      const br=(cd.bgBright==null||isNaN(+cd.bgBright))?100:Math.max(50,Math.min(200,+cd.bgBright));
+      bgEl.style.setProperty("--bg-dim",dim/100); bgEl.style.filter="brightness("+(br/100)+")"; }
     else { bgEl.style.backgroundImage=""; bgEl.style.display="none"; }
   }
   const stage=document.getElementById("stage");
