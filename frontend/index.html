@@ -2634,7 +2634,7 @@ function renderCountdownStage(){
     ${bgHTML}
     <div class="cd-logos">
       ${cd.logoLeft?`<img class="cd-side" src="${cd.logoLeft}" alt="">`:"<span></span>"}
-      ${center?`<img class="cd-center" src="${center}" alt="">`:`<div class="cd-center-ph">GAME JAM<br>LOGO</div>`}
+      ${center?`<img class="cd-center" src="${center}" alt="">`:"<span></span>"}
       ${cd.logoRight?`<img class="cd-side r" src="${cd.logoRight}" alt="">`:"<span></span>"}
     </div>
     <div class="cd-bottom" style="transform:translate(${cdClockLayout(cd).x}vw,${cdClockLayout(cd).y}vh)">
@@ -2648,6 +2648,7 @@ function renderCountdownStage(){
     </div>
   </div>`;
   cdUpdateStage(st);
+  const stEl=$("#cdStage"); if(_cdRO&&stEl) _cdRO.observe(stEl);   // gerçek boyut değişince yeniden yerleştir
 }
 function cdSetDigits(str){
   const dg=$("#cdDigits"); if(!dg||dg.dataset.v===str) return;
@@ -2663,6 +2664,8 @@ function cdSetDigits(str){
 function cdFitDigits(){
   const dg=$("#cdDigits"); if(!dg) return;
   const stage=dg.closest(".cd-stage"); if(!stage) return;
+  // pencere küçültülmüş / gizli: boyut ~0 → hesaplama (yanlış boyut/konum kalıcı olurdu)
+  if(stage.clientWidth<80||stage.clientHeight<80) return;
   const gh=$("#cdGhost");
   // sabit 100px tabanda ölç → genişliği DOLDURACAK boyutu oransal kur (büyüt VEYA küçült);
   // em-tabanlı hane genişlikleri → doğrusal ölçek; yükseklik tavanıyla sınırla.
@@ -2675,7 +2678,16 @@ function cdFitDigits(){
   dg.style.fontSize=px+"px"; if(gh) gh.style.fontSize=px+"px";
   cdPlaceBottom(stage.querySelector(".cd-bottom"), stage, CONFIG.countdown);
 }
-window.addEventListener("resize",()=>{ if(currentScreen==="countdownstage") cdFitDigits(); });
+/* yeniden sığdır + yerleştir: pencere olayları (küçült/geri aç, başka monitöre taşı,
+   DPI değişimi) her zaman gelmez → sahnenin GERÇEK boyutunu izle */
+let _cdFitRaf=0;
+function cdRefit(){ if(currentScreen!=="countdownstage") return;
+  cancelAnimationFrame(_cdFitRaf); _cdFitRaf=requestAnimationFrame(()=>requestAnimationFrame(cdFitDigits)); }
+window.addEventListener("resize",cdRefit);
+window.addEventListener("focus",cdRefit);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) cdRefit(); });
+const _cdRO=window.ResizeObserver?new ResizeObserver(cdRefit):null;
+if(_cdRO) _cdRO.observe(document.documentElement);
 /* HP Bar: main fazında kalan oran; pre'de dolu, done'da boş; ≤%25'te kırmızı+yanıp sönme */
 function cdUpdateBar(st){
   const bar=$("#cdBar"); if(!bar) return;
@@ -2918,6 +2930,7 @@ function makePyBridge(){
     importConfig: ()        => api.importConfig(),
 
     pickImage:         (target) => api.pickImage(target),
+    setFullscreen:     (on)     => api.setFullscreen(on),
     selectGamesFolder: ()       => api.selectGamesFolder(),
     openGamesFolder:   ()       => api.openGamesFolder(),
     openGuide:         ()       => api.openGuide(),
@@ -4664,6 +4677,8 @@ function navigate(id){
   $$(".nav-item").forEach(n=>n.classList.toggle("active",n.dataset.nav===id));
   // Sunum + QR + Sayaç + Sonuç sahnesi + Tören = tam ekran kiosk: sidebar gizli, çıkış ✕ veya ESC
   document.body.classList.toggle("kiosk-mode", id==="launcher"||id==="qr"||id==="countdownstage"||id==="resultstage"||id==="ceremony");
+  // sayaç sahnesi: pencere bulunduğu monitörde gerçek tam ekran (Windows üst çubuğu da gizli)
+  if(Bridge.setFullscreen){ try{ const r=Bridge.setFullscreen(id==="countdownstage"); if(r&&r.catch) r.catch(()=>{}); }catch(e){} }
   if(id==="launcher"){ ensureGamesLoaded(); }
   if(id!=="setup" && window.unmountSetup) window.unmountSetup(); // efekt önizlemeleri boşa dönmesin
   if(id==="setup" && window.mountSetup) window.mountSetup();

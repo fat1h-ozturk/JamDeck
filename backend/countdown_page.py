@@ -308,8 +308,7 @@ function apply(){
   const center=cd.logoCenter||(CFG.jam&&CFG.jam.logo);
   document.getElementById("logos").innerHTML=
     (cd.logoLeft?`<img class="cd-side" src="${cd.logoLeft}" alt="">`:"<span></span>")+
-    (center?`<img class="cd-center" src="${center}" alt="">`
-           :`<div class="cd-center-ph">GAME JAM<br>LOGO</div>`)+
+    (center?`<img class="cd-center" src="${center}" alt="">`:"<span></span>")+
     (cd.logoRight?`<img class="cd-side r" src="${cd.logoRight}" alt="">`:"<span></span>");
 }
 
@@ -375,6 +374,8 @@ function cdScaledPx(autoPx,fitW,cd){
 function fitDigits(){
   const dg=document.getElementById("digits"), gh=document.getElementById("ghost");
   const stage=document.getElementById("stage");
+  // pencere küçültülmüş / gizli: boyut ~0 → hesaplama (yanlış boyut/konum kalıcı olurdu)
+  if(stage.clientWidth<80||stage.clientHeight<80) return;
   // sabit 100px tabanda ölç → genişliği DOLDURACAK boyutu oransal hesapla (büyüt VEYA küçült).
   // em-tabanlı hane genişlikleri sayesinde ölçek doğrusal; yükseklik tavanıyla sınırla.
   dg.style.fontSize="100px"; gh.style.fontSize="100px";
@@ -386,7 +387,13 @@ function fitDigits(){
   dg.style.fontSize=px+"px"; gh.style.fontSize=px+"px";
   cdPlaceBottom(stage.querySelector(".cd-bottom"), stage, (CFG&&CFG.countdown)||{});
 }
-window.addEventListener("resize",fitDigits);
+/* pencere olayları (küçült/geri aç, başka monitöre taşı) her zaman gelmez → gerçek boyutu izle */
+let _fitRaf=0;
+function refit(){ cancelAnimationFrame(_fitRaf); _fitRaf=requestAnimationFrame(()=>requestAnimationFrame(fitDigits)); }
+window.addEventListener("resize",refit);
+window.addEventListener("focus",refit);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) refit(); });
+if(window.ResizeObserver) new ResizeObserver(refit).observe(document.getElementById("stage"));
 function updateBar(st){
   const bar=document.getElementById("bar");
   const cd=(CFG&&CFG.countdown)||{};
