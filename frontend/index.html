@@ -964,6 +964,7 @@ textarea.gedit{resize:vertical; min-height:38px; font:inherit; line-height:1.5}
 .cd-bg-adj{display:grid; grid-template-columns:auto 1fr 44px; align-items:center; gap:6px 10px; margin-top:4px; font-size:12px}
 .cd-bg-adj .val{font:600 11px var(--font-mono); color:var(--text-muted); text-align:right}
 .cd-layout-adj{margin:14px 0 6px}
+.cd-phase[hidden]{display:none}
 input[type="datetime-local"]{color-scheme:dark}
 .cd-style-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px}
 .cd-style-card{display:flex; flex-direction:column; gap:8px; align-items:center; padding:14px 10px;
@@ -1559,7 +1560,7 @@ const DEFAULT_CONFIG = {
     },
     rateLimit:{ enabled:true, windowSec:10, max:8 }},
   guide: {},
-  countdown: { clockSize:100, clockX:0, clockY:0, bgDim:22, bgBright:100, armed:false, startAt:"", durationHours:48, style:"neon",
+  countdown: { showPhase:true, clockSize:100, clockX:0, clockY:0, bgDim:22, bgBright:100, armed:false, startAt:"", durationHours:48, style:"neon",
     logoLeft:null, logoCenter:null, logoRight:null, background:null },
   update: { auto:true }
 };
@@ -2637,7 +2638,7 @@ function renderCountdownStage(){
       ${cd.logoRight?`<img class="cd-side r" src="${cd.logoRight}" alt="">`:"<span></span>"}
     </div>
     <div class="cd-bottom" style="transform:translate(${cdClockLayout(cd).x}vw,${cdClockLayout(cd).y}vh)">
-      <div class="cd-phase" id="cdPhase"></div>
+      <div class="cd-phase" id="cdPhase"${cd.showPhase===false?" hidden":""}></div>
       <div class="cd-digit-wrap">
         <div class="cd-ghost" id="cdGhost" aria-hidden="true"></div>
         <div class="cd-digits" id="cdDigits"></div>
@@ -2814,6 +2815,10 @@ function renderCountdownSetup(){
           <label>${t("cd_clock_y")}</label><input type="range" min="-70" max="10" step="1" value="${cdClockLayout(cd).y}" data-cdlay="clockY"><span class="val" data-cdlay-v="clockY">${cdClockLayout(cd).y}</span>
           <button class="btn btn-ghost btn-sm" data-cdlay-reset style="grid-column:1/-1;justify-self:start">${t("cd_bg_reset")}</button>
         </div>
+        <label class="cd-status" style="margin-top:10px;cursor:pointer">
+          <input type="checkbox" class="sw" id="cdShowPhase" ${cd.showPhase===false?"":"checked"}>
+          <b style="font-size:13px">${t("cd_show_phase")}</b>
+        </label>
         <span class="muted" style="font-size:10.5px">${t("cd_layout_hint")}</span>
       </div>
     </div>
@@ -2873,6 +2878,7 @@ function renderCountdownSetup(){
   $$("#cdSetupHost [data-cdbg]").forEach(r=>r.oninput=()=>{ CONFIG.countdown[r.dataset.cdbg]=+r.value; bgPreview(); save(); });
   $$("#cdSetupHost [data-cdlay]").forEach(r=>r.oninput=()=>{ CONFIG.countdown[r.dataset.cdlay]=+r.value;
     const v=$(`[data-cdlay-v="${r.dataset.cdlay}"]`); if(v) v.textContent=r.value+(r.dataset.cdlay==="clockSize"?"%":""); save(); });
+  const sp=$("#cdShowPhase"); if(sp) sp.onchange=e=>{ CONFIG.countdown.showPhase=e.target.checked; save(); };
   const lr=$("#cdSetupHost [data-cdlay-reset]");
   if(lr) lr.onclick=()=>{ Object.assign(CONFIG.countdown,{clockSize:100,clockX:0,clockY:0}); save(); renderCountdownSetup(); };
   const bgr=$("#cdSetupHost [data-cdbg-reset]");

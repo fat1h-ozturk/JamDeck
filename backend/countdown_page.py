@@ -53,6 +53,7 @@ body.transparent .cd-stage-bg{display:none !important}
   font-weight:800; letter-spacing:.2em; text-align:center}
 body.transparent .cd-center-ph{display:none}
 .cd-bottom{display:flex; flex-direction:column; align-items:center; gap:1.4vh; padding-bottom:2.5vh}
+.cd-phase[hidden]{display:none}
 .cd-phase{font-weight:700; letter-spacing:.35em; font-size:clamp(14px,1.6vw,26px); color:var(--text-muted)}
 .cd-digit-wrap{position:relative}
 .cd-digits{position:relative; z-index:1; font-weight:800;
@@ -283,7 +284,7 @@ function apply(){
   const sig=JSON.stringify([CFG.theme&&CFG.theme.colors, CFG.countdown&&[CFG.countdown.style,
     CFG.countdown.logoLeft,CFG.countdown.logoCenter,CFG.countdown.logoRight,CFG.countdown.background,
     CFG.countdown.bgDim,CFG.countdown.bgBright,
-    CFG.countdown.clockSize,CFG.countdown.clockX,CFG.countdown.clockY],
+    CFG.countdown.clockSize,CFG.countdown.clockX,CFG.countdown.clockY,CFG.countdown.showPhase],
     CFG.jam&&CFG.jam.logo, CFG.effect&&[CFG.effect.name,CFG.effect.intensity,CFG.effect.enabled]]);
   if(sig===lastApplied) return;
   lastApplied=sig;
@@ -301,6 +302,7 @@ function apply(){
   }
   const stage=document.getElementById("stage");
   stage.className="cd-stage cd-style-"+(STYLES.includes(cd.style)?cd.style:"neon");
+  document.getElementById("phase").hidden=(cd.showPhase===false);   // "KALAN SÜRE" yazısı
   requestAnimationFrame(fitDigits);   // boyut/konum değişti → yeniden sığdır + yerleştir
   document.getElementById("digits").dataset.v="";   // stil değişiminde rakamlar yeni stille yeniden çizilsin
   const center=cd.logoCenter||(CFG.jam&&CFG.jam.logo);
