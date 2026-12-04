@@ -186,7 +186,7 @@ DEFAULT_CONFIG = {
         "armed": False,
         "startAt": "",          # ISO "YYYY-MM-DDTHH:MM" (datetime-local değeri)
         "durationHours": 48,
-        "style": "neon",        # neon | minimal | segment | flip | terminal
+        "style": "neon",        # neon | minimal | segment | flip | terminal | pixel | glitch | hpbar | ice
         "logoLeft": None,       # dataUrl; None = boş
         "logoCenter": None,     # None -> jam.logo kullanılır
         "logoRight": None,

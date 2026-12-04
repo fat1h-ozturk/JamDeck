@@ -79,6 +79,22 @@ body.transparent .cd-center-ph{display:none}
   font-weight:700; color:#ff7a18}
 /* Flip: kutu/kenarlık/orta çizgi YOK — düz beyaz, kalın rakamlar */
 .cd-style-flip .cd-digits{color:#ffffff; gap:.06em}
+/* Buz: logoya benzer — kalın rakam, buz dolgu, koyu çerçeve, hafif parıltı */
+.cd-style-ice .cd-digits{font-family:Impact,"Arial Black","Segoe UI",sans-serif; font-weight:400;
+  letter-spacing:0; color:#e6f7ff; filter:drop-shadow(0 0 .07em rgba(140,210,255,.55)) drop-shadow(0 .03em 0 #05080f)}
+.cd-style-ice .cd-d{width:.56em}
+.cd-style-ice .cd-sep{width:.3em}
+.cd-style-ice :is(.cd-d,.cd-sep){
+  background:linear-gradient(110deg,#bfe9ff 0%,#ffffff 30%,#8fd6ff 46%,#ffffff 52%,#bfe9ff 70%,#e9f9ff 100%);
+  background-size:260% 100%; background-position:100% 0;
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+  -webkit-text-stroke:.032em #05080f;
+  animation:cdIceShine 7s ease-in-out infinite}
+@keyframes cdIceShine{0%,55%{background-position:100% 0} 100%{background-position:-160% 0}}
+/* parıltı hafif ve yavaş; Windows'ta animasyonlar kapalıyken de istenirse çalışsın */
+.cd-style-ice :is(.cd-d,.cd-sep){animation-duration:7s !important}
+.cd-stage.done.cd-style-ice :is(.cd-d,.cd-sep){background:linear-gradient(180deg,#ffd0d6,#ff4d6d); -webkit-background-clip:text; background-clip:text; animation:none}
+
 .cd-style-terminal .cd-digits{font-family:Consolas,"Cascadia Mono",monospace; font-weight:700;
   color:#33ff66; text-shadow:0 0 12px rgba(51,255,102,.55)}
 .cd-style-terminal.cd-stage::before{content:""; position:absolute; inset:0; z-index:2; pointer-events:none;
@@ -257,7 +273,7 @@ const L={
 const VAR_MAP={bg:"--bg",bg2:"--bg-2",surface:"--surface",surface2:"--surface-2",
                border:"--border",accent:"--accent",accent2:"--accent-2",
                text:"--text",textMuted:"--text-muted",error:"--error"};
-const STYLES=["neon","minimal","segment","flip","terminal","pixel","glitch","hpbar"];
+const STYLES=["neon","minimal","segment","flip","terminal","pixel","glitch","hpbar","ice"];
 const PIX={
   "0":"01110"+"10001"+"10011"+"10101"+"11001"+"10001"+"01110",
   "1":"00100"+"01100"+"00100"+"00100"+"00100"+"00100"+"01110",
