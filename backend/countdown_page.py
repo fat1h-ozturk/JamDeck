@@ -287,7 +287,8 @@ function apply(){
   if(!CFG) return;
   const sig=JSON.stringify([CFG.theme&&CFG.theme.colors, CFG.countdown&&[CFG.countdown.style,
     CFG.countdown.logoLeft,CFG.countdown.logoCenter,CFG.countdown.logoRight,CFG.countdown.background,
-    CFG.countdown.bgDim,CFG.countdown.bgBright],
+    CFG.countdown.bgDim,CFG.countdown.bgBright,
+    CFG.countdown.clockSize,CFG.countdown.clockX,CFG.countdown.clockY],
     CFG.jam&&CFG.jam.logo, CFG.effect&&[CFG.effect.name,CFG.effect.intensity,CFG.effect.enabled]]);
   if(sig===lastApplied) return;
   lastApplied=sig;
@@ -305,6 +306,7 @@ function apply(){
   }
   const stage=document.getElementById("stage");
   stage.className="cd-stage cd-style-"+(STYLES.includes(cd.style)?cd.style:"neon");
+  requestAnimationFrame(fitDigits);   // boyut/konum değişti → yeniden sığdır + yerleştir
   document.getElementById("digits").dataset.v="";   // stil değişiminde rakamlar yeni stille yeniden çizilsin
   const center=cd.logoCenter||(CFG.jam&&CFG.jam.logo);
   document.getElementById("logos").innerHTML=
@@ -352,6 +354,27 @@ function setDigits(str){
     [...str].map(ch=>ch===":"?`<span class="cd-sep">:</span>`:`<span class="cd-d">8</span>`).join("");
   if(lenChanged) fitDigits();
 }
+function cdClockLayout(cd){
+  const n=(v,d,lo,hi)=>{ v=Number(v); return (v==null||isNaN(v))?d:Math.max(lo,Math.min(hi,v)); };
+  return { s:n(cd&&cd.clockSize,100,30,130), x:n(cd&&cd.clockX,0,-45,45), y:n(cd&&cd.clockY,0,-70,10) };
+}
+/* sayaç bloğunu istenen yere kaydır, ama ekranın DIŞINA taşırma */
+function cdPlaceBottom(bottom,stage,cd){
+  if(!bottom||!stage) return;
+  const L=cdClockLayout(cd), W=stage.clientWidth, H=stage.clientHeight;
+  let dx=L.x*W/100, dy=L.y*H/100;
+  bottom.style.transform="none";
+  const s=stage.getBoundingClientRect(), b=bottom.getBoundingClientRect();
+  const left=b.left-s.left, top=b.top-s.top;
+  const fit=(pos,size,d,total)=> size>=total ? (total-size)/2-pos : Math.max(-pos, Math.min(total-size-pos, d));
+  dx=fit(left,b.width,dx,W); dy=fit(top,b.height,dy,H);
+  bottom.style.transform=`translate(${Math.round(dx)}px,${Math.round(dy)}px)`;
+}
+/* otomatik sığdırma boyutuna kullanıcı ölçeği; >%100'de en fazla ekran genişliği kadar */
+function cdScaledPx(autoPx,fitW,cd){
+  const L=cdClockLayout(cd);
+  return Math.max(24, Math.min(autoPx*L.s/100, Math.max(autoPx, fitW*1.04)));
+}
 function fitDigits(){
   const dg=document.getElementById("digits"), gh=document.getElementById("ghost");
   const stage=document.getElementById("stage");
@@ -360,10 +383,11 @@ function fitDigits(){
   dg.style.fontSize="100px"; gh.style.fontSize="100px";
   const w=dg.scrollWidth||1;
   const availW=stage.clientWidth*0.94;
-  let px=100*availW/w;
-  px=Math.min(px, stage.clientHeight*0.46);   // logolar+faz+bar için dikey pay bırak
-  px=Math.max(24, px);
+  const fitW=100*availW/w;
+  let px=Math.min(fitW, stage.clientHeight*0.46);   // logolar+faz+bar için dikey pay bırak
+  px=cdScaledPx(Math.max(24,px), fitW, (CFG&&CFG.countdown)||{});   // kullanıcı boyutu
   dg.style.fontSize=px+"px"; gh.style.fontSize=px+"px";
+  cdPlaceBottom(stage.querySelector(".cd-bottom"), stage, (CFG&&CFG.countdown)||{});
 }
 window.addEventListener("resize",fitDigits);
 function updateBar(st){
