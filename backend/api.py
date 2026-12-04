@@ -555,6 +555,22 @@ class JamDeckAPI:
     def set_window(self, window):
         self._window = window
 
+    def setFullscreen(self, on):
+        """Pencereyi bulunduğu monitörde gerçek tam ekrana al / geri bırak (Windows
+        başlık çubuğu dahil gizlenir). Sayaç sahnesi açılınca/kapanınca çağrılır."""
+        on = bool(on)
+        w = getattr(self, "_window", None)
+        if w is None:
+            return {"ok": False, "error": "no_window"}
+        if getattr(self, "_fullscreen", False) == on:
+            return {"ok": True, "fullscreen": on}
+        try:
+            w.toggle_fullscreen()
+            self._fullscreen = on
+            return {"ok": True, "fullscreen": on}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
     # ------------------------------------------------------------------ helpers
 
     def _log_exc(self, where, tb):
