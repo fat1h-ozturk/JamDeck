@@ -992,6 +992,11 @@ input[type="datetime-local"]{color-scheme:dark}
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.001ms !important; transition-duration:.05ms !important}
 }
+/* sayaç sahnesi ölçerek boyutlanır/yerleşir: geçiş OLMAMALI. "Hareketi azalt" (Windows'ta
+   animasyonlar kapalı) yukarıdaki kuralla her şeye kısa geçiş veriyordu → ölçüm eski boyutu
+   okuyup saati yanlış boyut/konuma koyuyordu. HP bar dolumu kendi geçişini korur. */
+.cd-fx{position:absolute; inset:0; width:100%; height:100%; z-index:0; pointer-events:none; display:block}
+.cd-stage :is(.cd-bottom,.cd-digit-wrap,.cd-digits,.cd-ghost,.cd-d,.cd-sep,.cd-phase){transition:none !important}
 </style>
 </head>
 <body>
@@ -2619,11 +2624,20 @@ function cdScaledPx(autoPx,fitW,cd){
   const L=cdClockLayout(cd);
   return Math.max(24, Math.min(autoPx*L.s/100, Math.max(autoPx, fitW*1.04)));
 }
+let cdFxCtl=null;
+function cdStopFx(){ if(cdFxCtl){ cdFxCtl.destroy(); cdFxCtl=null; } }
+function cdStartFx(){
+  cdStopFx();
+  const cv=$("#cdFx"), e=CONFIG.effect||{};
+  if(!cv||!e.enabled||!e.name||e.name==="none") return;
+  cdFxCtl=makeEffectController(cv); cdFxCtl.setEffect(e.name,e.intensity,1); cdFxCtl.setEnabled(true);
+}
 function renderCountdownStage(){
   const host=$("#cdStageHost"); if(!host) return;
   const cd=CONFIG.countdown, st=cdComputeState();
   cdLastPhase=st.phase;
-  const bgHTML=cd.background?`<div class="cd-stage-bg" style="background-image:url('${cd.background}');${cdBgStyle(cd)}"></div>`:"";
+  // arka plan fotoğrafı uygulamanın efekt katmanını örter → efekt fotoğrafın ÜSTÜNE ayrı çizilir
+  const bgHTML=cd.background?`<div class="cd-stage-bg" style="background-image:url('${cd.background}');${cdBgStyle(cd)}"></div><canvas class="cd-fx" id="cdFx"></canvas>`:"";
   if(st.phase==="idle"){
     host.innerHTML=`<div class="cd-stage">${bgHTML}<span></span>
       <div class="cd-center-ph">${t("cd_stage_empty")}</div><span></span></div>`;
@@ -2648,6 +2662,7 @@ function renderCountdownStage(){
     </div>
   </div>`;
   cdUpdateStage(st);
+  cdStartFx();
   const stEl=$("#cdStage"); if(_cdRO&&stEl) _cdRO.observe(stEl);   // gerçek boyut değişince yeniden yerleştir
 }
 function cdSetDigits(str){
@@ -4672,6 +4687,7 @@ function navigate(id){
   if(currentScreen==="ceremony" && id!=="ceremony") stopCeremony();   // tören efektini/raf'ı temizle
   currentScreen=id;
   if(id!=="voting") stopVotePolling();
+  if(id!=="countdownstage" && window.cdStopFx) cdStopFx();   // sahne efekti boşa dönmesin
   $$(".screen").forEach(s=>s.classList.remove("active"));
   $("#screen-"+id)?.classList.add("active");
   $$(".nav-item").forEach(n=>n.classList.toggle("active",n.dataset.nav===id));
