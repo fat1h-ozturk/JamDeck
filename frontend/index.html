@@ -968,6 +968,7 @@ textarea.gedit{resize:vertical; min-height:38px; font:inherit; line-height:1.5}
 .cd-bg-slot .dz-prev img{width:100%; height:100%; max-height:none; object-fit:cover}
 .cd-bg-adj{display:grid; grid-template-columns:auto 1fr 44px; align-items:center; gap:6px 10px; margin-top:4px; font-size:12px}
 .cd-bg-adj .val{font:600 11px var(--font-mono); color:var(--text-muted); text-align:right}
+.cd-layout-adj{margin:14px 0 6px}
 input[type="datetime-local"]{color-scheme:dark}
 .cd-style-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px}
 .cd-style-card{display:flex; flex-direction:column; gap:8px; align-items:center; padding:14px 10px;
@@ -1563,7 +1564,7 @@ const DEFAULT_CONFIG = {
     },
     rateLimit:{ enabled:true, windowSec:10, max:8 }},
   guide: {},
-  countdown: { bgDim:22, bgBright:100, armed:false, startAt:"", durationHours:48, style:"neon",
+  countdown: { clockSize:100, clockX:0, clockY:0, bgDim:22, bgBright:100, armed:false, startAt:"", durationHours:48, style:"neon",
     logoLeft:null, logoCenter:null, logoRight:null, background:null },
   update: { auto:true }
 };
@@ -2601,6 +2602,27 @@ function cdStatusText(st){
 function cdBgDim(cd){ const v=Number(cd&&cd.bgDim); return isNaN(v)||cd.bgDim==null?22:Math.max(0,Math.min(80,v)); }
 function cdBgBright(cd){ const v=Number(cd&&cd.bgBright); return isNaN(v)||cd.bgBright==null?100:Math.max(50,Math.min(200,v)); }
 function cdBgStyle(cd){ return `--bg-dim:${cdBgDim(cd)/100};filter:brightness(${cdBgBright(cd)/100})`; }
+function cdClockLayout(cd){
+  const n=(v,d,lo,hi)=>{ v=Number(v); return (v==null||isNaN(v))?d:Math.max(lo,Math.min(hi,v)); };
+  return { s:n(cd&&cd.clockSize,100,30,130), x:n(cd&&cd.clockX,0,-45,45), y:n(cd&&cd.clockY,0,-70,10) };
+}
+/* sayaç bloğunu istenen yere kaydır, ama ekranın DIŞINA taşırma */
+function cdPlaceBottom(bottom,stage,cd){
+  if(!bottom||!stage) return;
+  const L=cdClockLayout(cd), W=stage.clientWidth, H=stage.clientHeight;
+  let dx=L.x*W/100, dy=L.y*H/100;
+  bottom.style.transform="none";
+  const s=stage.getBoundingClientRect(), b=bottom.getBoundingClientRect();
+  const left=b.left-s.left, top=b.top-s.top;
+  const fit=(pos,size,d,total)=> size>=total ? (total-size)/2-pos : Math.max(-pos, Math.min(total-size-pos, d));
+  dx=fit(left,b.width,dx,W); dy=fit(top,b.height,dy,H);
+  bottom.style.transform=`translate(${Math.round(dx)}px,${Math.round(dy)}px)`;
+}
+/* otomatik sığdırma boyutuna kullanıcı ölçeği; >%100'de en fazla ekran genişliği kadar */
+function cdScaledPx(autoPx,fitW,cd){
+  const L=cdClockLayout(cd);
+  return Math.max(24, Math.min(autoPx*L.s/100, Math.max(autoPx, fitW*1.04)));
+}
 function renderCountdownStage(){
   const host=$("#cdStageHost"); if(!host) return;
   const cd=CONFIG.countdown, st=cdComputeState();
@@ -2619,7 +2641,7 @@ function renderCountdownStage(){
       ${center?`<img class="cd-center" src="${center}" alt="">`:`<div class="cd-center-ph">GAME JAM<br>LOGO</div>`}
       ${cd.logoRight?`<img class="cd-side r" src="${cd.logoRight}" alt="">`:"<span></span>"}
     </div>
-    <div class="cd-bottom">
+    <div class="cd-bottom" style="transform:translate(${cdClockLayout(cd).x}vw,${cdClockLayout(cd).y}vh)">
       <div class="cd-phase" id="cdPhase"></div>
       <div class="cd-digit-wrap">
         <div class="cd-ghost" id="cdGhost" aria-hidden="true"></div>
@@ -2651,10 +2673,11 @@ function cdFitDigits(){
   dg.style.fontSize="100px"; if(gh) gh.style.fontSize="100px";
   const w=dg.scrollWidth||1;
   const availW=stage.clientWidth*0.94;
-  let px=100*availW/w;
-  px=Math.min(px, stage.clientHeight*0.46);   // logolar+faz+bar için dikey pay
-  px=Math.max(24, px);
+  const fitW=100*availW/w;
+  let px=Math.min(fitW, stage.clientHeight*0.46);   // logolar+faz+bar için dikey pay
+  px=cdScaledPx(Math.max(24,px), fitW, CONFIG.countdown);   // kullanıcı boyutu
   dg.style.fontSize=px+"px"; if(gh) gh.style.fontSize=px+"px";
+  cdPlaceBottom(stage.querySelector(".cd-bottom"), stage, CONFIG.countdown);
 }
 window.addEventListener("resize",()=>{ if(currentScreen==="countdownstage") cdFitDigits(); });
 /* HP Bar: main fazında kalan oran; pre'de dolu, done'da boş; ≤%25'te kırmızı+yanıp sönme */
@@ -2790,6 +2813,13 @@ function renderCountdownSetup(){
               <b>${CD_STYLES[k]}</b>
             </button>`).join("")}
         </div>
+        <div class="cd-bg-adj cd-layout-adj">
+          <label>${t("cd_clock_size")}</label><input type="range" min="30" max="130" step="5" value="${cdClockLayout(cd).s}" data-cdlay="clockSize"><span class="val" data-cdlay-v="clockSize">${cdClockLayout(cd).s}%</span>
+          <label>${t("cd_clock_x")}</label><input type="range" min="-45" max="45" step="1" value="${cdClockLayout(cd).x}" data-cdlay="clockX"><span class="val" data-cdlay-v="clockX">${cdClockLayout(cd).x}</span>
+          <label>${t("cd_clock_y")}</label><input type="range" min="-70" max="10" step="1" value="${cdClockLayout(cd).y}" data-cdlay="clockY"><span class="val" data-cdlay-v="clockY">${cdClockLayout(cd).y}</span>
+          <button class="btn btn-ghost btn-sm" data-cdlay-reset style="grid-column:1/-1;justify-self:start">${t("cd_bg_reset")}</button>
+        </div>
+        <span class="muted" style="font-size:10.5px">${t("cd_layout_hint")}</span>
       </div>
     </div>
   </div>`;
@@ -2846,6 +2876,10 @@ function renderCountdownSetup(){
     if(im) im.style.filter=`brightness(${(cdBgBright(cd)*(100-cdBgDim(cd))/10000).toFixed(3)})`;
     ["bgDim","bgBright"].forEach(k=>{ const v=$(`[data-cdbg-v="${k}"]`); if(v) v.textContent=(k==="bgDim"?cdBgDim(cd):cdBgBright(cd))+"%"; }); };
   $$("#cdSetupHost [data-cdbg]").forEach(r=>r.oninput=()=>{ CONFIG.countdown[r.dataset.cdbg]=+r.value; bgPreview(); save(); });
+  $$("#cdSetupHost [data-cdlay]").forEach(r=>r.oninput=()=>{ CONFIG.countdown[r.dataset.cdlay]=+r.value;
+    const v=$(`[data-cdlay-v="${r.dataset.cdlay}"]`); if(v) v.textContent=r.value+(r.dataset.cdlay==="clockSize"?"%":""); save(); });
+  const lr=$("#cdSetupHost [data-cdlay-reset]");
+  if(lr) lr.onclick=()=>{ Object.assign(CONFIG.countdown,{clockSize:100,clockX:0,clockY:0}); save(); renderCountdownSetup(); };
   const bgr=$("#cdSetupHost [data-cdbg-reset]");
   if(bgr) bgr.onclick=()=>{ CONFIG.countdown.bgDim=22; CONFIG.countdown.bgBright=100; save(); renderCountdownSetup(); };
   $$("#cdSetupHost [data-cdcopy]").forEach(u=>u.onclick=()=>{
