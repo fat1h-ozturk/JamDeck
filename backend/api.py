@@ -193,6 +193,7 @@ DEFAULT_CONFIG = {
         "background": None,     # dataUrl; None = tema arka planı
         "bgDim": 22,            # arka plan fotoğrafı karartma % (0–80)
         "bgBright": 100,        # arka plan fotoğrafı parlaklık % (50–200)
+        "showPhase": True,      # sayacın üstündeki "KALAN SÜRE / BAŞLAMASINA" yazısı
         "clockSize": 100,       # sayaç boyutu % (otomatik sığdırmaya göre, 30–130)
         "clockX": 0,            # yatay kaydırma, ekran genişliğinin %'si (-45..45)
         "clockY": 0,            # dikey kaydırma, ekran yüksekliğinin %'si (-70..10, eksi = yukarı)
