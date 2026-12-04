@@ -76,13 +76,8 @@ body.transparent .cd-center-ph{display:none}
   color:#ff7a18; text-shadow:0 0 16px rgba(255,122,24,.45)}
 .cd-style-segment .cd-ghost{display:flex; font-family:Consolas,"Cascadia Mono",monospace;
   font-weight:700; color:#ff7a18}
-.cd-style-flip .cd-digits{gap:.06em}
-.cd-style-flip .cd-d{background:var(--surface); border:1px solid var(--border); border-radius:.1em;
-  padding:.1em .06em; box-shadow:inset 0 -.45em .9em rgba(0,0,0,.3), 0 .08em .25em rgba(0,0,0,.35);
-  position:relative; overflow:hidden}
-.cd-style-flip .cd-d::after{content:""; position:absolute; left:0; right:0; top:50%; height:1.5px;
-  background:rgba(0,0,0,.45)}
-.cd-style-flip .cd-sep{padding:.1em 0}
+/* Flip: kutu/kenarlık/orta çizgi YOK — düz beyaz, kalın rakamlar */
+.cd-style-flip .cd-digits{color:#ffffff; gap:.06em}
 .cd-style-terminal .cd-digits{font-family:Consolas,"Cascadia Mono",monospace; font-weight:700;
   color:#33ff66; text-shadow:0 0 12px rgba(51,255,102,.55)}
 .cd-style-terminal.cd-stage::before{content:""; position:absolute; inset:0; z-index:2; pointer-events:none;
