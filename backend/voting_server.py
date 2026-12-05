@@ -35,6 +35,60 @@ def data_dir():
 DATA_DIR = data_dir()
 VOTES_FILE = os.path.join(DATA_DIR, "votes.json")
 ACCESS_FILE = os.path.join(DATA_DIR, "access.json")
+# Admin ek puanları (oylardan AYRI; "Oylamayı Sıfırla" silmez):
+# {game_id: {"points": >=0 (100 üzerinden), "note": str, "name": str}}
+BONUS_FILE = os.path.join(DATA_DIR, "bonus.json")
+
+
+def load_bonus():
+    try:
+        with open(BONUS_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for gid, b in (data or {}).items() if isinstance(data, dict) else []:
+        try:
+            pts = max(0.0, float((b or {}).get("points", 0) or 0))
+        except (TypeError, ValueError):
+            continue
+        note = str((b or {}).get("note", "") or "")
+        if pts > 0 or note:
+            out[str(gid)] = {"points": pts, "note": note, "name": str((b or {}).get("name", "") or "")}
+    return out
+
+
+def save_bonus(data):
+    tmp = BONUS_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, BONUS_FILE)
+
+
+def set_bonus(game_id, points, note="", name=""):
+    """Bir oyunun ek puanını yaz (eksi yok; 0 ve boş not = kaldır)."""
+    gid = str(game_id or "").strip()
+    if not gid:
+        return {"ok": False, "error": "no_game"}
+    try:
+        pts = float(points or 0)
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "bad_points"}
+    if pts < 0 or pts != pts or pts > 100000:
+        return {"ok": False, "error": "bad_points"}
+    data = load_bonus()
+    note = str(note or "").strip()[:300]
+    if pts == 0 and not note:
+        data.pop(gid, None)
+    else:
+        data[gid] = {"points": round(pts, 2), "note": note, "name": str(name or "")[:200]}
+    save_bonus(data)
+    return {"ok": True, "bonus": data.get(gid)}
+
+
+def reset_bonus():
+    save_bonus({})
+    return {"ok": True}
 
 # eski sürüm dosyalarını (backend yanı) yeni veri dizinine bir kez taşı
 for _old, _new in ((os.path.join(MODULE_DIR, "votes.json"), VOTES_FILE),
@@ -409,6 +463,28 @@ class VotingServer:
                     "total_votes": total_votes,
                 })
 
+            # admin ek puanı: oylardan çıkan sonucun ÜSTÜNE eklenir (100 üzerinden girilir,
+            # iç hesap 1–scale ölçeğinde → scale/100 ile çevrilir). 100'ü geçebilir.
+            bonus = load_bonus()
+            seen = set()
+            for rg in result_games:
+                pts = (bonus.get(rg["id"]) or {}).get("points", 0.0)
+                rg["vote_weighted"] = rg["weighted"]
+                rg["bonus"] = pts
+                rg["weighted"] = round(rg["weighted"] + pts * scale / 100.0, 4)
+                seen.add(rg["id"])
+            for gid, b in bonus.items():   # oy almamış ama ek puanı olan oyun
+                if gid in seen or b["points"] <= 0:
+                    continue
+                result_games.append({
+                    "id": gid, "name": b.get("name") or gid,
+                    "weighted": round(b["points"] * scale / 100.0, 4),
+                    "vote_weighted": 0.0, "bonus": b["points"],
+                    "groups": {n: {"score": None, "count": 0, "categories": {}} for n in groups_config},
+                    "category_overall": {cid: None for cid in cat_ids},
+                    "total_votes": 0,
+                })
+
             result_games.sort(key=lambda x: x["weighted"], reverse=True)
 
             # KATILIM = oturum geneli TEKİL oy veren sayısı (kişi), oyların toplamı DEĞİL.
@@ -518,16 +594,21 @@ class VotingServer:
         # ---- Sheet 1: Özet ------------------------------------------------
         ws = wb.active
         ws.title = "Özet"
-        header = ["#", "Oyun", f"Sonuç Puanı (/{scale})", "Toplam Oy"]
+        # sonuçlar 100 üzerinden (oylar 1–scale verilir; Ham Oylar sayfası ham değerleri tutar)
+        def p100(v):
+            return None if v is None else round(float(v) * 100.0 / scale, 1)
+        header = ["#", "Oyun", "Sonuç Puanı (/100)", "Oy Puanı (/100)", "Ek Puan", "Toplam Oy"]
         header += [f"{glabel(n)} Ort." for n in group_names]
         header += ["Takım / Geliştirici", "itch.io Linki"]
         ws.append(header)
         for i, g in enumerate(games, 1):
             gid = g.get("id", "")
             meta = game_meta.get(gid) or {}
-            row = [i, g.get("name", gid), g.get("weighted"), g.get("total_votes", 0)]
+            row = [i, g.get("name", gid), p100(g.get("weighted")),
+                   p100(g.get("vote_weighted", g.get("weighted"))), g.get("bonus", 0) or 0,
+                   g.get("total_votes", 0)]
             for n in group_names:
-                row.append((g.get("groups", {}).get(n) or {}).get("score"))
+                row.append(p100((g.get("groups", {}).get(n) or {}).get("score")))
             row += [meta.get("team", ""), meta.get("url", "")]
             ws.append(row)
             if i == 1:
@@ -536,7 +617,7 @@ class VotingServer:
                     cell.font = LEAD_FONT
         style_header(ws)
         ws.freeze_panes = "A2"
-        autosize(ws, [5, 30, 18, 10] + [13] * len(group_names) + [22, 34])
+        autosize(ws, [5, 30, 18, 16, 10, 10] + [13] * len(group_names) + [22, 34])
 
         # ---- Sheet 2: Kategori Kırılımı (game x category overall) ---------
         ws = wb.create_sheet("Kategori Kırılımı")
@@ -544,7 +625,7 @@ class VotingServer:
         ws.append(header)
         for g in games:
             co = g.get("category_overall", {}) or {}
-            ws.append([g.get("name", g.get("id"))] + [co.get(c["id"]) for c in cats])
+            ws.append([g.get("name", g.get("id"))] + [p100(co.get(c["id"])) for c in cats])
         style_header(ws)
         ws.freeze_panes = "B2"
         autosize(ws, [32] + [16] * len(cats))
@@ -557,9 +638,9 @@ class VotingServer:
             for g in games:
                 bg = g.get("groups", {}).get(n) or {}
                 gcats = bg.get("categories", {}) or {}
-                row = [glabel(n), g.get("name", g.get("id")), bg.get("score"), bg.get("count", 0)]
+                row = [glabel(n), g.get("name", g.get("id")), p100(bg.get("score")), bg.get("count", 0)]
                 for c in cats:
-                    row.append((gcats.get(c["id"]) or {}).get("avg"))
+                    row.append(p100((gcats.get(c["id"]) or {}).get("avg")))
                 ws.append(row)
         style_header(ws)
         ws.freeze_panes = "A2"
@@ -584,7 +665,7 @@ class VotingServer:
 
         # ---- Sheet 5: Özel Ödüller (Top 3 per category & per group) -------
         ws = wb.create_sheet("Özel Ödüller")
-        ws.append(["Ödül / Kategori", "1. Sıra", "Puan", "2. Sıra", "Puan", "3. Sıra", "Puan"])
+        ws.append(["Ödül / Kategori", "1. Sıra", "Puan (/100)", "2. Sıra", "Puan (/100)", "3. Sıra", "Puan (/100)"])
         for c in cats:
             cid = c["id"]
             ranked = sorted(
@@ -595,7 +676,7 @@ class VotingServer:
             row = [f"En İyi {c['label']}"]
             for k in range(3):
                 if k < len(ranked):
-                    row += [ranked[k][0], ranked[k][1]]
+                    row += [ranked[k][0], p100(ranked[k][1])]
                 else:
                     row += ["—", None]
             ws.append(row)
@@ -608,7 +689,7 @@ class VotingServer:
             row = [f"{glabel(n)} Özel Ödülü"]
             for k in range(3):
                 if k < len(ranked):
-                    row += [ranked[k][0], ranked[k][1]]
+                    row += [ranked[k][0], p100(ranked[k][1])]
                 else:
                     row += ["—", None]
             ws.append(row)
@@ -618,7 +699,7 @@ class VotingServer:
 
         # ---- Sheet 6: Denetim (Voter coverage, missing games, anomalies) --
         ws = wb.create_sheet("Denetim")
-        ws.append(["Grup", "Seçmen (Voter)", "Oy Verilen", "Eksik Oyun", "Ort. Puan", "Uyarı / Durum", "Eksik Oyunlar"])
+        ws.append(["Grup", "Seçmen (Voter)", "Oy Verilen", "Eksik Oyun", "Ort. Puan (/100)", "Uyarı / Durum", "Eksik Oyunlar"])
         all_game_ids = [g.get("id") for g in games]
         game_name_map = {g.get("id"): g.get("name", g.get("id")) for g in games}
         by_voter = {}
@@ -656,7 +737,7 @@ class VotingServer:
             status_txt = ", ".join(flags) if flags else "Normal"
             ws.append([
                 glabel(grp), self.voter_name(grp, voter) or voter, len(voted_gids), len(missing),
-                avg_v, status_txt, ", ".join(missing) if missing else "—"
+                p100(avg_v), status_txt, ", ".join(missing) if missing else "—"
             ])
             if flags:
                 cell = ws.cell(row=ws.max_row, column=6)
@@ -666,6 +747,18 @@ class VotingServer:
         ws.freeze_panes = "A2"
         autosize(ws, [14, 24, 12, 12, 11, 30, 42])
 
+        # ---- Ek Puanlar (admin) -------------------------------------------
+        ws = wb.create_sheet("Ek Puanlar")
+        ws.append(["Oyun", "Ek Puan", "Not"])
+        name_of = {g.get("id"): g.get("name", g.get("id")) for g in games}
+        for gid, b in sorted(load_bonus().items(), key=lambda kv: -kv[1]["points"]):
+            ws.append([name_of.get(gid) or b.get("name") or gid, b["points"], b.get("note", "")])
+        if ws.max_row == 1:
+            ws.append(["— ek puan verilmedi —", None, None])
+        style_header(ws)
+        ws.freeze_panes = "A2"
+        autosize(ws, [30, 10, 60])
+
         # ---- Sheet 7: Metodoloji (Meta info & scoring weights) ------------
         ws = wb.create_sheet("Metodoloji")
         ws.append(["Alan", "Değer"])
@@ -674,11 +767,11 @@ class VotingServer:
         meta_rows = [
             ("Jam Adı", jam_meta.get("name") or self.brand.get("jamName") or "JamDeck"),
             ("Dışa Aktarma Zamanı", time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())),
-            ("Puan Skalası", f"1 – {scale}"),
+            ("Puan Skalası", f"Oylar 1 – {scale} verilir; sonuçlar 100 üzerinden gösterilir (Ham Oylar sayfası verilen oyları aynen tutar)"),
             ("Oylanan Oyun Sayısı", len(games)),
             ("Toplam Oy Kaydı", len(raw)),
             ("Tekil Seçmen Sayısı", unique_voters),
-            ("Hesaplama Yöntemi", "Grup ağırlıklı ortalama (her grupta kategori ağırlıklı ortalama)"),
+            ("Hesaplama Yöntemi", "Grup ağırlıklı ortalama (her grupta kategori ağırlıklı ortalama) + admin ek puanı (Ek Puanlar sayfası)"),
         ]
         for k, val in meta_rows:
             ws.append([k, val])
