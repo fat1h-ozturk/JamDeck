@@ -1604,6 +1604,38 @@ class JamDeckAPI:
         except Exception as e:
             return {"ok": False, "error": str(e)}
 
+    # ------------------------------------------------------------- ek puan
+    def _vs_mod(self):
+        try:
+            from backend import voting_server as vs
+        except Exception:
+            import voting_server as vs
+        return vs
+
+    def getBonus(self):
+        try:
+            return {"ok": True, "bonus": self._vs_mod().load_bonus()}
+        except Exception as e:
+            return {"ok": False, "error": str(e), "bonus": {}}
+
+    def setBonus(self, game_id, points, note="", name=""):
+        try:
+            r = self._vs_mod().set_bonus(game_id, points, note, name)
+            if r.get("ok") and self._voting is not None and self._voting.is_running:
+                try:
+                    self._voting._bump()   # canlı sonuç ekranları yenilensin
+                except Exception:
+                    pass
+            return r
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
+    def resetBonus(self):
+        try:
+            return self._vs_mod().reset_bonus()
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
     def resetVotes(self):
         """Clear all collected votes. Works whether the server is running (clears
         the live server's memory + file) or stopped (empties votes.json on disk),

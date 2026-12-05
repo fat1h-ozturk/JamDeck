@@ -489,6 +489,11 @@ body.kiosk-mode .sidebar{display:none}
 .participation .big-num{font-size:34px}
 .part-hint{margin-top:10px; font-size:11.5px; color:var(--text-muted)}
 .vote-empty{color:var(--text-muted); font-size:13px; text-align:center; padding:18px 0}
+.bonus-grid{display:grid; grid-template-columns:minmax(120px,1.3fr) 90px minmax(140px,2fr); gap:6px 10px; align-items:center}
+#bonusList{max-height:340px; overflow:auto; padding-right:4px}
+.bonus-grid .bh{font:700 10.5px var(--font-body); letter-spacing:.08em; text-transform:uppercase; color:var(--text-muted)}
+.bonus-grid .bn{font-weight:700; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.bonus-grid .input{padding:6px 9px; font-size:12.5px; width:100%}
 .vote-actions{display:flex; gap:10px; align-items:center; justify-content:flex-end; flex-wrap:wrap}
 /* şu an sunulan oyun rozeti */
 .vote-current{margin-bottom:12px}
@@ -1722,6 +1727,11 @@ function makeBridge(){
       this.__xlsxCalls=(this.__xlsxCalls||0)+1;
       return wait(150).then(()=>({ok:true, path:"C:\\Sonuclar.xlsx"}));
     },
+    getBonus(){ return Promise.resolve({ok:true, bonus:Object.assign({},this.__bonus||{})}); },
+    setBonus(g,p,n,nm){ this.__bonus=this.__bonus||{}; p=+p||0; if(p<0) return Promise.resolve({ok:false,error:"bad_points"});
+      if(!p&&!n) delete this.__bonus[g]; else this.__bonus[g]={points:p,note:n||"",name:nm||""};
+      return Promise.resolve({ok:true, bonus:this.__bonus[g]}); },
+    resetBonus(){ this.__bonus={}; return Promise.resolve({ok:true}); },
     resetVotes(){ this.__votesCleared=true; this.__resetCalls=(this.__resetCalls||0)+1; return wait(120).then(()=>({ok:true})); },
     getAccessCodes(){
       if(!this.__voting||!this.__voting.running) return Promise.resolve({ok:false,error:"not_running"});
@@ -2984,6 +2994,9 @@ function makePyBridge(){
     getResults:        ()        => api.getResults(),
     exportResults:     ()        => api.exportResults(),
     resetVotes:        ()        => api.resetVotes(),
+    getBonus:          ()        => api.getBonus(),
+    setBonus:          (g,p,n,nm)=> api.setBonus(g,p,n,nm),
+    resetBonus:        ()        => api.resetBonus(),
     getAccessCodes:    ()        => api.getAccessCodes(),
     regenerateCodes:   (g)       => api.regenerateCodes(g),
     releaseName:       (g,n)     => api.releaseName(g,n),
@@ -3739,6 +3752,16 @@ function screenVoting(){
           <div id="voteResults"></div>
         </div>
 
+        <div class="card">
+          <div class="card-head">
+            ${icon("trophy")}<span class="card-title">${t("vote_bonus_title")}</span>
+            <span class="spacer"></span>
+            <button class="btn btn-ghost btn-sm" id="bonusReset">${t("vote_bonus_reset")}</button>
+          </div>
+          <p class="part-hint" style="margin:0 0 10px">${t("vote_bonus_hint")}</p>
+          <div id="bonusList"></div>
+        </div>
+
         <div class="vote-actions">
           <button class="btn btn-ghost" id="voteReset" data-t="vote_reset">${t("vote_reset")}</button>
           <button class="btn btn-primary btn-lg" id="voteFinalize"><span class="btn-spinner"></span><span class="btn-txt" data-t="vote_finalize">${t("vote_finalize")}</span></button>
@@ -4315,7 +4338,45 @@ function wireVoting(){
   refreshVotingStatus();
 }
 async function refreshVotingStatus(){ applyVotingStatus(await Bridge.getVotingStatus()); }
-function renderVoting(){ wireVoting(); }
+/* ---------- Admin ek puanı: oylardan çıkan sonucun ÜSTÜNE (100 üzerinden) ---------- */
+let BONUS={}, _bonusT={};
+async function renderBonus(){
+  const host=$("#bonusList"); if(!host) return;
+  try{ const r=Bridge.getBonus?await Bridge.getBonus():null; BONUS=(r&&r.bonus)||{}; }catch(e){ BONUS={}; }
+  try{ await ensureGamesLoaded(); }catch(e){}
+  const list=(GAMES||[]).map(g=>({id:g.id, name:g.game||g.name||g.id}));
+  // listede olmayan ama ek puanı olan oyunlar (ör. klasörü taşınmış) da görünsün
+  Object.keys(BONUS).forEach(id=>{ if(!list.find(x=>x.id===id)) list.push({id, name:BONUS[id].name||id}); });
+  if(!list.length){ host.innerHTML=`<div class="vote-empty">${t("vote_bonus_empty")}</div>`; return; }
+  host.innerHTML=`<div class="bonus-grid">
+      <span class="bh">${t("vote_bonus_game")}</span><span class="bh">${t("vote_bonus_pts")}</span><span class="bh">${t("vote_bonus_note")}</span>
+      ${list.map(g=>{ const b=BONUS[g.id]||{}; return `
+      <span class="bn" title="${escAttr(g.name)}">${escAttr(g.name)}</span>
+      <input class="input mono" type="number" min="0" step="0.5" value="${b.points?b.points:""}" placeholder="0" data-bonus-pts="${escAttr(g.id)}" data-bonus-name="${escAttr(g.name)}">
+      <input class="input" type="text" maxlength="300" value="${escAttr(b.note||"")}" placeholder="${escAttr(t("vote_bonus_note_ph"))}" data-bonus-note="${escAttr(g.id)}">`; }).join("")}
+    </div>`;
+}
+function saveBonusRow(id){
+  clearTimeout(_bonusT[id]);
+  _bonusT[id]=setTimeout(async()=>{
+    const p=$(`[data-bonus-pts="${CSS.escape(id)}"]`), n=$(`[data-bonus-note="${CSS.escape(id)}"]`); if(!p) return;
+    let pts=parseFloat(String(p.value).replace(",","."));
+    if(isNaN(pts)||pts<0){ pts=0; if(String(p.value).trim()!=="") p.value=""; }   // eksi puan yok
+    const r=Bridge.setBonus?await Bridge.setBonus(id, pts, n?n.value:"", p.dataset.bonusName||""):null;
+    if(r&&r.ok){ if(r.bonus) BONUS[id]=r.bonus; else delete BONUS[id]; toast(t("vote_bonus_saved"),"success"); }
+    else if(r) toast(t("vote_bonus_fail"),"error");
+  },450);
+}
+function wireBonus(){
+  const host=$("#bonusList");
+  if(host){
+    host.oninput=e=>{ const id=e.target.dataset.bonusPts||e.target.dataset.bonusNote; if(id) saveBonusRow(id); };
+  }
+  const rb=$("#bonusReset");
+  if(rb) rb.onclick=()=>modal({title:t("vote_bonus_reset_q"), body:t("vote_bonus_reset_warn"), danger:true, onConfirm:async()=>{
+    if(Bridge.resetBonus) await Bridge.resetBonus(); BONUS={}; renderBonus(); toast(t("vote_bonus_reset_done"),"success"); }});
+}
+function renderVoting(){ wireVoting(); wireBonus(); renderBonus(); }
 
 /* ============================================================
    EKRAN: SONUÇLAR  (İlk 3 podyum / İlk 5 / Tümü)

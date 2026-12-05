@@ -58,13 +58,13 @@ check("export_xlsx returns ok", res.get("ok") is True, str(res))
 check("file written", os.path.exists(tmp) and os.path.getsize(tmp) > 0)
 
 wb = load_workbook(tmp)
-expected = ["Özet", "Kategori Kırılımı", "Grup Kırılımı", "Ham Oylar", "Özel Ödüller", "Denetim", "Metodoloji"]
-check("7 expected sheets", wb.sheetnames == expected, str(wb.sheetnames))
+expected = ["Özet", "Kategori Kırılımı", "Grup Kırılımı", "Ham Oylar", "Özel Ödüller", "Denetim", "Ek Puanlar", "Metodoloji"]
+check("8 expected sheets", wb.sheetnames == expected, str(wb.sheetnames))
 
 # --- Özet: header + ranking + per-group columns + stats + team/url + chart ---
 ws = wb["Özet"]
 hdr = [c.value for c in ws[1]]
-check("Özet header starts correctly", hdr[:4] == ["#", "Oyun", "Sonuç Puanı (/10)", "Toplam Oy"], str(hdr))
+check("Özet header starts correctly", hdr[:6] == ["#", "Oyun", "Sonuç Puanı (/100)", "Oy Puanı (/100)", "Ek Puan", "Toplam Oy"], str(hdr))
 check("Özet has per-group avg columns", "Jüri Ort." in hdr and "Seyirci Ort." in hdr, str(hdr))
 check("Özet has team & itch columns", "Takım / Geliştirici" in hdr and "itch.io Linki" in hdr and "Medyan" not in hdr, str(hdr))
 check("Ekip (disabled) excluded from groups", "Ekip Ort." not in hdr, str(hdr))
@@ -74,7 +74,7 @@ r3 = [c.value for c in ws[3]]
 check("rank 1 is Alpha (highest weighted)", r2[1] == "Alpha", f"{r2[1]} weighted={r2[2]}")
 check("rank 2 is Beta", r3[1] == "Beta", str(r3[1]))
 check("Alpha weighted > Beta weighted", (r2[2] or 0) > (r3[2] or 0), f"{r2[2]} vs {r3[2]}")
-check("Alpha total votes = 3", r2[3] == 3, str(r2[3]))
+check("Alpha total votes = 3", r2[5] == 3, str(r2[5]))
 check("Alpha team metadata populated", "Team Alpha" in r2, str(r2))
 
 # --- Kategori Kırılımı: only enabled categories ---
