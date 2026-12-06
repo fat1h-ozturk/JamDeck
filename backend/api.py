@@ -162,7 +162,7 @@ DEFAULT_CONFIG = {
         "categories": [
             {"id": "overall",     "label": "Genel",        "weight": 30, "enabled": True},
             {"id": "fun",         "label": "Eğlence",      "weight": 25, "enabled": True},
-            {"id": "theme",       "label": "Tema Uyumu",   "weight": 15, "enabled": True},
+            {"id": "theme",       "label": "Tema Uyumu",   "weight": 15, "enabled": True, "multiplier": True},
             {"id": "originality", "label": "Özgünlük",     "weight": 12, "enabled": True},
             {"id": "art",         "label": "Görsel/Sanat", "weight": 10, "enabled": True},
             {"id": "audio",       "label": "Ses/Müzik",    "weight": 8,  "enabled": True},

@@ -442,6 +442,8 @@ body.kiosk-mode .sidebar{display:none}
 .coef-in:disabled{opacity:.5; border-bottom-color:transparent}
 .coef{display:inline-flex; align-items:center; justify-content:flex-end; gap:1px}
 .cat-row .btn-sm{flex:0 0 auto}
+.cat-row .cat-mult-note{flex:0 0 172px; font:600 11px var(--font-body); color:var(--accent); text-align:right}
+.cat-row .cat-mult-btn{font-size:11px; padding:4px 8px}
 .group-row{display:grid; grid-template-columns:auto 1fr; gap:6px 10px; padding:10px 0; border-bottom:1px solid color-mix(in srgb, var(--border) 60%, transparent)}
 .group-row:last-of-type{border-bottom:none; padding-bottom:2px}
 .group-row.off .g-controls{opacity:.45; pointer-events:none}
@@ -1574,7 +1576,7 @@ const DEFAULT_CONFIG = {
     categories:[
       {id:"overall",label:"Genel",weight:30,enabled:true},
       {id:"fun",label:"Eğlence",weight:25,enabled:true},
-      {id:"theme",label:"Tema Uyumu",weight:15,enabled:true},
+      {id:"theme",label:"Tema Uyumu",weight:15,enabled:true,multiplier:true},
       {id:"originality",label:"Özgünlük",weight:12,enabled:true},
       {id:"art",label:"Görsel/Sanat",weight:10,enabled:true},
       {id:"audio",label:"Ses/Müzik",weight:8,enabled:true}
@@ -3905,8 +3907,11 @@ function renderVoteCategories(){
     <div class="cat-row ${c.enabled?'':'off'}" data-ci="${i}">
       <input type="checkbox" class="cb" ${c.enabled?'checked':''} data-cat-en="${i}" title="Aç/Kapat">
       <input class="input" data-cat-label="${i}" value="${escAttr(c.label)}">
-      <input type="range" min="0" max="100" value="${c.weight}" data-cat-w="${i}" ${c.enabled?'':'disabled'}>
-      <span class="coef" data-cat-wv="${i}">×<input class="coef-in" type="text" inputmode="decimal" data-cat-win="${i}" value="${(c.weight/100).toFixed(2)}" ${c.enabled?'':'disabled'} title="${t("vote_coef_edit_hint")}"></span>
+      ${c.multiplier
+        ? `<span class="cat-mult-note">${t("vote_cat_mult_note")}</span>`
+        : `<input type="range" min="0" max="100" value="${c.weight}" data-cat-w="${i}" ${c.enabled?'':'disabled'}>
+      <span class="coef" data-cat-wv="${i}">×<input class="coef-in" type="text" inputmode="decimal" data-cat-win="${i}" value="${(c.weight/100).toFixed(2)}" ${c.enabled?'':'disabled'} title="${t("vote_coef_edit_hint")}"></span>`}
+      <button class="btn btn-sm ${c.multiplier?'btn-primary':'btn-ghost'} cat-mult-btn" data-cat-mult="${i}" title="${escAttr(t("vote_cat_mult_hint"))}">${t("vote_cat_mult")}</button>
       <button class="btn btn-ghost btn-sm" data-cat-del="${i}" title="Sil">✕</button>
     </div>`).join("");
 }
@@ -4287,6 +4292,11 @@ function wireVoting(){
       persistVoting();
     };
     catsHost.onclick=e=>{
+      const mb=e.target.closest("[data-cat-mult]");
+      if(mb){ const i=+mb.dataset.catMult, cats=CONFIG.voting.categories, on=!cats[i].multiplier;
+        cats.forEach((c,j)=>{ if(j===i) c.multiplier=on; else delete c.multiplier; });   // en fazla bir çarpan
+        if(!on) delete cats[i].multiplier;
+        renderVoteCategories(); persistVoting(); return; }
       const del=e.target.closest("[data-cat-del]"); if(!del) return;
       CONFIG.voting.categories.splice(+del.dataset.catDel,1);
       renderVoteCategories(); persistVoting();

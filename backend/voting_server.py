@@ -403,6 +403,10 @@ class VotingServer:
             categories = [c for c in self.config.get("categories", []) if c.get("enabled", True)]
             cat_ids = [c["id"] for c in categories]
             cat_weight = {c["id"]: c.get("weight", 0) for c in categories}
+            # "Son çarpan" kategorisi (ör. Tema Uyumu): ağırlıklı ortalamaya GİRMEZ;
+            # oylardan çıkan puan, bu kategorinin ortalaması/scale ile ÇARPILIR (×0.1–×1.0).
+            mult_id = next((c["id"] for c in categories if c.get("multiplier")), None)
+            sum_ids = [cid for cid in cat_ids if cid != mult_id]
 
             # games[gid] = {id, name, by_group:{grp:{voters:set, cats:{cid:[scores]}}}}
             games = {}
@@ -432,9 +436,9 @@ class VotingServer:
                         cat_res[cid] = ({"avg": round(sum(lst) / len(lst), 2), "count": len(lst)}
                                         if lst else {"avg": None, "count": 0})
                     # group score = weight-normalized avg over enabled categories that got votes
-                    tw = sum(cat_weight[cid] for cid in cat_ids if cat_res[cid]["avg"] is not None)
+                    tw = sum(cat_weight[cid] for cid in sum_ids if cat_res[cid]["avg"] is not None)
                     gscore = (sum(cat_res[cid]["avg"] * (cat_weight[cid] / tw)
-                                  for cid in cat_ids if cat_res[cid]["avg"] is not None)
+                                  for cid in sum_ids if cat_res[cid]["avg"] is not None)
                               if tw > 0 else None)
                     groups_result[grp_name] = {
                         "score": round(gscore, 2) if gscore is not None else None,
@@ -458,9 +462,19 @@ class VotingServer:
                     ww = sum(w for w, _ in parts)
                     cat_overall[cid] = round(sum(a * (w / ww) for w, a in parts), 2) if ww > 0 else None
 
+                # son çarpan: grup ağırlıklı tema ortalaması / scale. Tema oyu yoksa ceza yok (×1).
+                base = weighted
+                mult = None
+                if mult_id is not None:
+                    mavg = cat_overall.get(mult_id)
+                    mult = round(mavg / scale, 4) if mavg is not None else None
+                    weighted = base * (mult if mult is not None else 1.0)
+
                 result_games.append({
                     "id": gid, "name": g["name"],
-                    "weighted": round(weighted, 2),
+                    "weighted": round(weighted, 4),
+                    "base_weighted": round(base, 4),
+                    "multiplier": mult,
                     "groups": groups_result,
                     "category_overall": cat_overall,
                     "total_votes": total_votes,
@@ -482,7 +496,7 @@ class VotingServer:
                 result_games.append({
                     "id": gid, "name": b.get("name") or gid,
                     "weighted": round(b["points"] * scale / 100.0, 4),
-                    "vote_weighted": 0.0, "bonus": b["points"],
+                    "vote_weighted": 0.0, "base_weighted": 0.0, "multiplier": None, "bonus": b["points"],
                     "groups": {n: {"score": None, "count": 0, "categories": {}} for n in groups_config},
                     "category_overall": {cid: None for cid in cat_ids},
                     "total_votes": 0,
@@ -504,10 +518,12 @@ class VotingServer:
 
             return {
                 "scale": scale,
+                "multiplier_category": mult_id,
                 "groups": {n: {"enabled": c.get("enabled", True), "weight": c["weight"], "label": c["label"]}
                            for n, c in groups_config.items()},
                 "categories": [{"id": c["id"], "label": c["label"], "weight": c.get("weight", 0),
-                                "enabled": c.get("enabled", True)}
+                                "enabled": c.get("enabled", True),
+                                "multiplier": bool(c.get("multiplier"))}
                                for c in self.config.get("categories", [])],
                 "games": result_games,
                 "participants": participants,            # grup -> tekil kişi sayısı
@@ -600,7 +616,11 @@ class VotingServer:
         # sonuçlar 100 üzerinden (oylar 1–scale verilir; Ham Oylar sayfası ham değerleri tutar)
         def p100(v):
             return None if v is None else round(float(v) * 100.0 / scale, 1)
+        mult_id = res.get("multiplier_category")
+        mult_label = next((c["label"] for c in cats if c["id"] == mult_id), mult_id)
         header = ["#", "Oyun", "Sonuç Puanı (/100)", "Oy Puanı (/100)", "Ek Puan", "Toplam Oy"]
+        if mult_id:
+            header += ["Çarpan Öncesi (/100)", f"{mult_label} Çarpanı"]
         header += [f"{glabel(n)} Ort." for n in group_names]
         header += ["Takım / Geliştirici", "itch.io Linki"]
         ws.append(header)
@@ -610,6 +630,9 @@ class VotingServer:
             row = [i, g.get("name", gid), p100(g.get("weighted")),
                    p100(g.get("vote_weighted", g.get("weighted"))), g.get("bonus", 0) or 0,
                    g.get("total_votes", 0)]
+            if mult_id:
+                m = g.get("multiplier")
+                row += [p100(g.get("base_weighted")), (round(m, 3) if m is not None else "oy yok (×1)")]
             for n in group_names:
                 row.append(p100((g.get("groups", {}).get(n) or {}).get("score")))
             row += [meta.get("team", ""), meta.get("url", "")]
@@ -620,11 +643,11 @@ class VotingServer:
                     cell.font = LEAD_FONT
         style_header(ws)
         ws.freeze_panes = "A2"
-        autosize(ws, [5, 30, 18, 16, 10, 10] + [13] * len(group_names) + [22, 34])
+        autosize(ws, [5, 30, 18, 16, 10, 10] + ([18, 18] if mult_id else []) + [13] * len(group_names) + [22, 34])
 
         # ---- Sheet 2: Kategori Kırılımı (game x category overall) ---------
         ws = wb.create_sheet("Kategori Kırılımı")
-        header = ["Oyun"] + [f"{c['label']} (×{(c.get('weight',0)/100):.2f})" for c in cats]
+        header = ["Oyun"] + [(f"{c['label']} (son çarpan)" if c.get("multiplier") else f"{c['label']} (×{(c.get('weight',0)/100):.2f})") for c in cats]
         ws.append(header)
         for g in games:
             co = g.get("category_overall", {}) or {}
@@ -774,7 +797,9 @@ class VotingServer:
             ("Oylanan Oyun Sayısı", len(games)),
             ("Toplam Oy Kaydı", len(raw)),
             ("Tekil Seçmen Sayısı", unique_voters),
-            ("Hesaplama Yöntemi", "Grup ağırlıklı ortalama (her grupta kategori ağırlıklı ortalama) + admin ek puanı (Ek Puanlar sayfası)"),
+            ("Hesaplama Yöntemi", ("Grup ağırlıklı ortalama (her grupta kategori ağırlıklı ortalama)"
+                                   + (f" × {mult_label} çarpanı ({mult_label} ortalaması / {scale}; ağırlıklı ortalamaya girmez)" if mult_id else "")
+                                   + " + admin ek puanı (Ek Puanlar sayfası)")),
         ]
         for k, val in meta_rows:
             ws.append([k, val])
