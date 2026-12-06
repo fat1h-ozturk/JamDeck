@@ -628,7 +628,8 @@ async function fetchCurrent(){
 }
 // DİNAMİK poll: sabit aralık yerine her seferinde sunucunun önerdiği (X-Poll-Ms) süre
 // kadar bekleyip tekrar sor. Az kişi → hızlı, çok kişi → seyrek (funnel yükü sabit kalır).
-(function loopPoll(){ fetchCurrent().finally(function(){ setTimeout(loopPoll, _pollMs); }); })();
+// ±%20 rastgele: yüzlerce telefon aynı anda sunucuya yığılmasın (dalgalar dağılır)
+(function loopPoll(){ fetchCurrent().finally(function(){ setTimeout(loopPoll, _pollMs*(0.8+Math.random()*0.4)); }); })();
 document.getElementById('prevBtn').addEventListener('click',function(){selectGameIndex(idx-1,false);});
 document.getElementById('nextStepBtn').addEventListener('click',function(){selectGameIndex(idx+1,false);});
 document.getElementById('gameSelect').addEventListener('change',function(){const n=parseInt(this.value,10);if(!isNaN(n))selectGameIndex(n,false);});

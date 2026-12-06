@@ -210,6 +210,9 @@ def norm_name(s):
 class ThreadingHTTPServer(ThreadingMixIn, HTTPServer):
     allow_reuse_address = True
     daemon_threads = True
+    # bağlantı bekleme kuyruğu (varsayılan 5): yüzlerce telefon aynı saniyede bağlanınca
+    # (QR toplu okutma, oyun değişimi) bağlantılar REDDEDİLİYORDU → büyük kuyruk
+    request_queue_size = 256
 
 
 # ---------------------------------------------------------------- voter theme
