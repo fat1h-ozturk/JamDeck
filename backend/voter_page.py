@@ -114,7 +114,7 @@ button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 .gate-btn{
   margin-top:10px; width:100%; max-width:240px; min-height:46px;
   border:none; border-radius:var(--radius-sm); cursor:pointer;
-  background:linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent-2) 80%, var(--accent)));
+  background:var(--accent);
   color:var(--accent-ink); font:700 14.5px var(--font-body);
   box-shadow:var(--glow); transition:filter .15s, transform .12s;
 }
@@ -215,14 +215,14 @@ button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 /* seçilen puana KADAR tüm kutular dolu görünür (bar mantığı);
    asıl tıklanan kutu (.peak) ekstra parıltıyla vurgulanır */
 .rating button.selected{
-  background:linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent-2) 75%, var(--accent)));
+  background:var(--accent);
   border-color:var(--accent); color:var(--accent-ink);
 }
 .rating button.peak{box-shadow:var(--glow)}
 .submit-btn{
   width:100%; min-height:48px; border:none; cursor:pointer;
   border-radius:var(--radius-sm);
-  background:linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent-2) 80%, var(--accent)));
+  background:var(--accent);
   color:var(--accent-ink); font:800 15px var(--font-body); letter-spacing:.01em;
   box-shadow:var(--glow);
   transition:filter .15s, transform .12s, opacity .15s;
@@ -719,7 +719,7 @@ h1{font:800 17px var(--font-display); letter-spacing:.02em; margin-bottom:4px}
 .gobtn{
   display:block; width:100%; margin-top:10px; padding:13px; border:none; cursor:pointer;
   border-radius:var(--radius-sm); font:800 14px var(--font-display); letter-spacing:.03em;
-  background:linear-gradient(135deg, var(--accent), var(--accent-2)); color:var(--accent-ink);
+  background:var(--accent); color:var(--accent-ink);
   box-shadow:var(--glow); text-align:center; text-decoration:none;
 }
 .toast{
