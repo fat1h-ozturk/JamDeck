@@ -1095,6 +1095,14 @@ const THEME_PRESETS = {
              accent:"#00f2ff", accent2:"#0062ff", accentInk:"#03121c", text:"#ffffff", textMuted:"#94a3b8",
              success:"#00e676", warning:"#ffab00", error:"#ff1744" }
   },
+  // AyazJam görsellerinden ölçülen palet: arka plan fotoğrafının gece lacivertleri,
+  // logonun buz mavisi/beyazı ve çelik mavisi, ikinci vurgu arka planın koyu buz mavisi.
+  ayaz:{
+    label:"Ayaz", mode:"dark", radius:12, glow:1.3,
+    colors:{ bg:"#050a14", bg2:"#091323", surface:"#0c182b", surface2:"#11243d", border:"#1e3959",
+             accent:"#95c3dd", accent2:"#4577a1", accentInk:"#0c182b", text:"#e6ecf3", textMuted:"#7597b3",
+             success:"#5eead4", warning:"#fbbf24", error:"#ff4d6d" }
+  },
   ember:{
     label:"Ember", mode:"dark",
     colors:{ bg:"#170a06", bg2:"#1f0d07", surface:"#2a130b", surface2:"#371a0f", border:"#4a2415",
@@ -1861,7 +1869,7 @@ function makeBridge(){
    Exposes window.renderSetup / wireSetup / mountSetup / refreshSetupText
    ============================================================ */
 (function(){
-  const PRESET_ORDER = ["frostbite","ember","synthwave","forest","royal","mono",
+  const PRESET_ORDER = ["frostbite","ayaz","ember","synthwave","forest","royal","mono",
                         "ocean","sunset","cyber","aurora","bloodmoon","midnight",
                         "studio","studioLight",
                         "daylight","paper","mint","candy"];
