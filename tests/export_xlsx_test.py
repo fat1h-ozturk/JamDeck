@@ -76,6 +76,7 @@ check("rank 2 is Beta", r3[1] == "Beta", str(r3[1]))
 check("Alpha weighted > Beta weighted", (r2[2] or 0) > (r3[2] or 0), f"{r2[2]} vs {r3[2]}")
 check("Alpha total votes = 3", r2[5] == 3, str(r2[5]))
 check("Alpha team metadata populated", "Team Alpha" in r2, str(r2))
+check("Sonuç / Oy Puanı 5 basamak biçimli", ws.cell(row=2, column=3).number_format == "0.00000" and ws.cell(row=2, column=4).number_format == "0.00000", ws.cell(row=2, column=3).number_format)
 
 # --- Kategori Kırılımı: only enabled categories ---
 ws = wb["Kategori Kırılımı"]

@@ -433,7 +433,7 @@ class VotingServer:
                     cat_res = {}
                     for cid in cat_ids:
                         lst = bg["cats"].get(cid, [])
-                        cat_res[cid] = ({"avg": round(sum(lst) / len(lst), 2), "count": len(lst)}
+                        cat_res[cid] = ({"avg": round(sum(lst) / len(lst), 10), "count": len(lst)}
                                         if lst else {"avg": None, "count": 0})
                     # group score = weight-normalized avg over enabled categories that got votes
                     tw = sum(cat_weight[cid] for cid in sum_ids if cat_res[cid]["avg"] is not None)
@@ -441,7 +441,7 @@ class VotingServer:
                                   for cid in sum_ids if cat_res[cid]["avg"] is not None)
                               if tw > 0 else None)
                     groups_result[grp_name] = {
-                        "score": round(gscore, 2) if gscore is not None else None,
+                        "score": round(gscore, 10) if gscore is not None else None,
                         "count": count, "categories": cat_res,
                     }
 
@@ -460,20 +460,20 @@ class VotingServer:
                              if c.get("enabled", True)
                              and groups_result[n]["categories"].get(cid, {}).get("avg") is not None]
                     ww = sum(w for w, _ in parts)
-                    cat_overall[cid] = round(sum(a * (w / ww) for w, a in parts), 2) if ww > 0 else None
+                    cat_overall[cid] = round(sum(a * (w / ww) for w, a in parts), 10) if ww > 0 else None
 
                 # son çarpan: grup ağırlıklı tema ortalaması / scale. Tema oyu yoksa ceza yok (×1).
                 base = weighted
                 mult = None
                 if mult_id is not None:
                     mavg = cat_overall.get(mult_id)
-                    mult = round(mavg / scale, 4) if mavg is not None else None
+                    mult = round(mavg / scale, 10) if mavg is not None else None
                     weighted = base * (mult if mult is not None else 1.0)
 
                 result_games.append({
                     "id": gid, "name": g["name"],
-                    "weighted": round(weighted, 4),
-                    "base_weighted": round(base, 4),
+                    "weighted": round(weighted, 10),
+                    "base_weighted": round(base, 10),
                     "multiplier": mult,
                     "groups": groups_result,
                     "category_overall": cat_overall,
@@ -488,14 +488,14 @@ class VotingServer:
                 pts = (bonus.get(rg["id"]) or {}).get("points", 0.0)
                 rg["vote_weighted"] = rg["weighted"]
                 rg["bonus"] = pts
-                rg["weighted"] = round(rg["weighted"] + pts * scale / 100.0, 4)
+                rg["weighted"] = round(rg["weighted"] + pts * scale / 100.0, 10)
                 seen.add(rg["id"])
             for gid, b in bonus.items():   # oy almamış ama ek puanı olan oyun
                 if gid in seen or b["points"] <= 0:
                     continue
                 result_games.append({
                     "id": gid, "name": b.get("name") or gid,
-                    "weighted": round(b["points"] * scale / 100.0, 4),
+                    "weighted": round(b["points"] * scale / 100.0, 10),
                     "vote_weighted": 0.0, "base_weighted": 0.0, "multiplier": None, "bonus": b["points"],
                     "groups": {n: {"score": None, "count": 0, "categories": {}} for n in groups_config},
                     "category_overall": {cid: None for cid in cat_ids},
@@ -614,8 +614,9 @@ class VotingServer:
         ws = wb.active
         ws.title = "Özet"
         # sonuçlar 100 üzerinden (oylar 1–scale verilir; Ham Oylar sayfası ham değerleri tutar)
-        def p100(v):
-            return None if v is None else round(float(v) * 100.0 / scale, 1)
+        def p100(v, nd=1):
+            return None if v is None else round(float(v) * 100.0 / scale, nd)
+        SCORE_FMT = "0.00000"   # sonuç puanları: virgülden sonra 5 basamak
         mult_id = res.get("multiplier_category")
         mult_label = next((c["label"] for c in cats if c["id"] == mult_id), mult_id)
         header = ["#", "Oyun", "Sonuç Puanı (/100)", "Oy Puanı (/100)", "Ek Puan", "Toplam Oy"]
@@ -627,16 +628,21 @@ class VotingServer:
         for i, g in enumerate(games, 1):
             gid = g.get("id", "")
             meta = game_meta.get(gid) or {}
-            row = [i, g.get("name", gid), p100(g.get("weighted")),
-                   p100(g.get("vote_weighted", g.get("weighted"))), g.get("bonus", 0) or 0,
+            row = [i, g.get("name", gid), p100(g.get("weighted"), 5),
+                   p100(g.get("vote_weighted", g.get("weighted")), 5), g.get("bonus", 0) or 0,
                    g.get("total_votes", 0)]
             if mult_id:
                 m = g.get("multiplier")
-                row += [p100(g.get("base_weighted")), (round(m, 3) if m is not None else "oy yok (×1)")]
+                row += [p100(g.get("base_weighted"), 5), (round(m, 5) if m is not None else "oy yok (×1)")]
             for n in group_names:
                 row.append(p100((g.get("groups", {}).get(n) or {}).get("score")))
             row += [meta.get("team", ""), meta.get("url", "")]
             ws.append(row)
+            # Sonuç / Oy Puanı / Çarpan Öncesi (/ çarpan): 5 basamak göster
+            for col in ([3, 4] + ([7, 8] if mult_id else [])):
+                c = ws.cell(row=ws.max_row, column=col)
+                if isinstance(c.value, (int, float)):
+                    c.number_format = SCORE_FMT
             if i == 1:
                 for cell in ws[ws.max_row]:
                     cell.fill = LEAD_FILL
